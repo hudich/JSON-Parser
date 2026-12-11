@@ -72,3 +72,10 @@ The version number is shared by the whole project, but an update is offered only
 
 CI embeds the fingerprint into the built app and attaches `platforms.json` with all fingerprints to the release. If the release fingerprint for the app's system matches its own, the app treats itself as up to date. Edits to the README, tests or workflow bother nobody, edits to the Swift shell only the Mac, edits to `Resources/` every system. Locally built copies have no fingerprint and compare version numbers only.
 
+## Core roadmap
+
+Ideas borrowed from [buger/jsonparser](https://github.com/buger/jsonparser) and [json-parser/json-parser](https://github.com/json-parser/json-parser). To be done after measuring on files of hundreds of MB, covered by the unit tests.
+
+- **Non-recursive validation.** Move the validator from recursive descent to an explicit stack. This removes the risk of stack overflow, and the nesting limit (2000 now) becomes a plain setting.
+- **Compact tokens.** Keep tokens in typed arrays (`Int32Array` for positions, `Uint8Array` for types) instead of one JS object per token: several times less memory and faster on large files.
+

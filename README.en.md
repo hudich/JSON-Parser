@@ -152,6 +152,7 @@ How the app is built, how to run the tests and how to cut a release - see [DEVEL
 
 ## Roadmap
 
+- faster and leaner on files of hundreds of megabytes;
 - Arabic and other right-to-left languages.
 
 ## License
