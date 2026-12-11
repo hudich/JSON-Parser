@@ -21,6 +21,11 @@ use tauri_plugin_opener::OpenerExt;
 
 const REPO: &str = "hudich/JSON-Parser";
 
+/// Отпечаток исходников, из которых собрана программа (tools/src-hash.js, задаётся в CI).
+/// Локальная сборка его не имеет — тогда обновления сравниваются только по номеру версии.
+const SOURCE_HASH: Option<&str> = option_env!("JP_SOURCE_HASH");
+const PLATFORM: &str = if cfg!(windows) { "windows" } else { "linux" };
+
 /// Файл обновления из последнего релиза, который можно поставить из программы.
 #[derive(Clone)]
 struct UpdateAsset {
@@ -268,6 +273,25 @@ fn find_asset(release: &Value) -> Option<UpdateAsset> {
     Some(UpdateAsset { name: want, url: url.to_string(), size: a["size"].as_u64()?, sha256 })
 }
 
+/// true, если в релизе для этой системы ничего не изменилось: отпечаток в platforms.json
+/// совпадает со своим. При любой неясности (нет файла, нет сети) — false.
+fn same_source_as_mine(release: &Value) -> bool {
+    let Some(mine) = SOURCE_HASH.filter(|h| !h.is_empty()) else { return false };
+    let url = release["assets"]
+        .as_array()
+        .and_then(|a| a.iter().find(|x| x["name"].as_str() == Some("platforms.json")))
+        .and_then(|x| x["browser_download_url"].as_str());
+    let Some(url) = url else { return false };
+    ureq::get(url)
+        .set("User-Agent", "JSONParser-updater")
+        .timeout(Duration::from_secs(20))
+        .call()
+        .ok()
+        .and_then(|r| r.into_json::<Value>().ok())
+        .map(|j| j[PLATFORM].as_str() == Some(mine))
+        .unwrap_or(false)
+}
+
 /// Проверяет последний релиз на GitHub. Если копию можно обновить из программы,
 /// страница покажет «Обновить и перезапустить» (install = "auto"), иначе — «Скачать».
 fn check_updates(app: AppHandle, manual: bool) {
@@ -287,7 +311,7 @@ fn check_updates(app: AppHandle, manual: bool) {
             Ok(r) => match r.into_json::<Value>() {
                 Ok(j) => {
                     let version = j["tag_name"].as_str().unwrap_or("").trim_start_matches('v').to_string();
-                    if !version.is_empty() && version_newer(&version, &current) {
+                    if !version.is_empty() && version_newer(&version, &current) && !same_source_as_mine(&j) {
                         let notes: String = j["body"].as_str().unwrap_or("").chars().take(4000).collect();
                         let asset = find_asset(&j);
                         out["state"] = json!("available");

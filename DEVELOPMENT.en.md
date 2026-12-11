@@ -44,11 +44,11 @@ For debugging you can open the UI directly in a browser: `Resources/index.html`.
 ## Tests
 
 ```bash
-node --test tests/core.test.js
+node --test tests/core.test.js tests/tools.test.js
 pip install playwright && python3 tests/e2e_test.py
 ```
 
-- **86 unit tests**: a catalog of 48 syntax errors checking message, line and column; a cross-check against `JSON.parse` on 20,000 randomly corrupted documents; Fix always produces valid JSON on 10,000 garbage inputs; paths, big numbers, completeness of all 12 dictionaries.
+- **86 unit tests** of the core and 4 source fingerprint tests: a catalog of 48 syntax errors checking message, line and column; a cross-check against `JSON.parse` on 20,000 randomly corrupted documents; Fix always produces valid JSON on 10,000 garbage inputs; paths, big numbers, completeness of all 12 dictionaries.
 - **155 UI checks** in Chrome: folding, levels, search, errors, fixing, history, languages, themes, updates, the bridges to the macOS and Windows/Linux shells.
 
 Both run in GitHub Actions on every push, which also builds the apps for all systems.
@@ -62,3 +62,13 @@ git tag v1.1.0 && git push origin v1.1.0
 ```
 
 GitHub Actions runs the tests, builds macOS, Windows (x64, x86, ARM64) and Linux (x86_64, ARM64 — AppImage, deb, rpm) versions with the version from the tag and attaches them to the release. Installed copies pick it up on the next update check.
+
+### Who gets offered an update
+
+The version number is shared by the whole project, but an update is offered only to the systems whose build actually changed. `tools/src-hash.js` computes a fingerprint (SHA-256) of the files each shell is built from:
+
+- macOS: `Resources/`, `Sources/`, `Info.plist`, `install.sh`;
+- Windows and Linux: `Resources/`, `src-tauri/`.
+
+CI embeds the fingerprint into the built app and attaches `platforms.json` with all fingerprints to the release. If the release fingerprint for the app's system matches its own, the app treats itself as up to date. Edits to the README, tests or workflow bother nobody, edits to the Swift shell only the Mac, edits to `Resources/` every system. Locally built copies have no fingerprint and compare version numbers only.
+
