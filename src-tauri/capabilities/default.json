@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "Главное окно: события от оболочки и собственная команда native",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}
