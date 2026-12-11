@@ -97,6 +97,23 @@ final class Updater {
     private var assetURL: URL?
     private var busy = false
 
+    /// Отпечаток исходников, из которых собрана эта копия (вписывается в Info.plist в CI).
+    let sourceHash: String? = Bundle.main.infoDictionary?["JPSourceHash"] as? String
+
+    /// Сравнивает свой отпечаток с platforms.json из релиза. true — для macOS в релизе
+    /// ничего не изменилось. При любой неясности (нет файла, нет сети) — false.
+    func sameSourceAsMine(assets: [[String: Any]], done: @escaping (Bool) -> Void) {
+        guard let mine = sourceHash, !mine.isEmpty,
+              let link = assets.first(where: { ($0["name"] as? String) == "platforms.json" })?["browser_download_url"] as? String,
+              let url = URL(string: link) else { done(false); return }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 20
+        URLSession.shared.dataTask(with: req) { data, _, _ in
+            let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+            done((json?["macos"] as? String) == mine)
+        }.resume()
+    }
+
     static func isNewer(_ a: String, than b: String) -> Bool {
         func parts(_ s: String) -> [Int] { s.split(separator: ".").map { Int($0.filter { $0.isNumber }) ?? 0 } }
         let pa = parts(a), pb = parts(b)
@@ -126,11 +143,20 @@ final class Updater {
                 let asset = assets.first { ($0["name"] as? String) == Self.assetName }
                 if Self.isNewer(version, than: current),
                    let link = asset?["browser_download_url"] as? String, let dl = URL(string: link) {
-                    self?.assetURL = dl
-                    out["state"] = "available"
-                    out["version"] = version
-                    out["notes"] = String((json["body"] as? String ?? "").prefix(4000))
-                    out["page"] = json["html_url"] as? String ?? ""
+                    var avail = out
+                    avail["state"] = "available"
+                    avail["version"] = version
+                    avail["notes"] = String((json["body"] as? String ?? "").prefix(4000))
+                    avail["page"] = json["html_url"] as? String ?? ""
+                    var latest = out
+                    latest["state"] = "latest"
+                    // в релизе ничего не менялось для macOS — обновление не предлагаем
+                    self?.sameSourceAsMine(assets: assets) { same in
+                        if !same { self?.assetURL = dl }
+                        let result = same ? latest : avail
+                        Task { @MainActor in done(result) }
+                    }
+                    return
                 } else {
                     out["state"] = "latest"
                 }
