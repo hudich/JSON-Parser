@@ -63,7 +63,7 @@ One button repairs broken JSON: trailing and missing commas, single and typograp
 - **Session history** — every pasted JSON or opened file is saved as a session. The list shows a badge (OBJ / ARR / ERR / JSONC), the first line and the size; there's search, delete and Clear all. Stored as files on disk, so 100 MB files are fine.
 - **12 languages** — English, Русский, Українська, 中文, 日本語, 한국어, Deutsch, Français, Español, Português, Italiano, Türkçe: UI, error messages and menus. The system language is used by default; you can switch manually.
 - **Light and dark themes** — follow the system or pick one.
-- **Updates** — once a day the app checks GitHub releases. On macOS one click downloads the new version, replaces the app and relaunches it; on Windows and Linux the Download button opens the release page.
+- **Updates** — once a day the app checks GitHub releases. "Update and restart" downloads and installs the new version by itself - on macOS, Windows and the Linux AppImage. deb and rpm packages are updated from the release page.
 - **“JSON bomb” protection** — nesting deeper than 2000 levels produces a clear error instead of a hang.
 - Open files with the button, `⌘O` / `Ctrl+O`, drag and drop, or “Open With” in Finder / Explorer / your file manager.
 
@@ -89,6 +89,7 @@ Download the installer for your CPU (x64 — nearly all PCs, ARM64 — Snapdrago
 
 - The installer isn't signed, so SmartScreen may say “Windows protected your PC” — click “More info” → “Run anyway”.
 - The app needs WebView2. It's built into Windows 11 and nearly all Windows 10 machines; if it's missing, the installer downloads it.
+- The app offers new versions by itself: Help → Check for Updates, or the daily automatic check.
 - Uninstall via Settings → Apps.
 
 ### Linux
@@ -147,7 +148,7 @@ How the app is built, how to run the tests and how to cut a release - see [DEVEL
 
 ## Roadmap
 
-- automatic update installation on Windows and Linux (signed Tauri packages);
+- portable Windows version (runs from a USB stick, history kept next to the app);
 - Arabic and other right-to-left languages.
 
 ## License
