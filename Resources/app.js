@@ -12,7 +12,7 @@
   var stMsg = $('stMsg'), stInfo = $('stInfo'), stPath = $('stPath');
   var inMeta = $('inMeta'), outMeta = $('outMeta'), inName = $('inName');
   var lvlLabel = $('lvlLabel'), foldGrp = $('foldGrp'), indentSel = $('indentSel'), wrapChk = $('wrapChk');
-  var lenientChk = $('lenientChk'), keyCaseSel = $('keyCaseSel'), themeBtn = $('themeBtn'), pathInput = $('pathInput');
+  var lenientChk = $('lenientChk'), keyCaseSel = $('keyCaseSel'), themeBtn = $('themeBtn'), pathInput = $('searchInput');
   var btnRepair = $('btnRepair');
   var leftPane = $('leftPane'), splitter = $('splitter'), dropEl = $('drop'), toastEl = $('toast'), fileInput = $('fileInput');
 
@@ -131,7 +131,13 @@
         toast(t('toast.bigDoc', { n: fmtNum(state.tree.lineCount), L: L }));
       }
     }
+    if (search.q) {
+      search.matches = state.tree ? C.searchTree(state.tree, search.q) : [];
+      if (search.idx >= search.matches.length) search.idx = search.matches.length - 1;
+      if (search.idx < 0 && search.matches.length) search.idx = 0;
+    }
     renderOutput();
+    updateSearchCount();
     setStatus(a, state.tree);
     scheduleSave();
     if (opts.scrollToError && a.error) revealError(false);
@@ -149,7 +155,7 @@
     }
     if (state.tree) {
       try {
-        var r = C.renderHTML(state.tree, unit(), state.collapsed);
+        var r = C.renderHTML(state.tree, unit(), state.collapsed, null, searchHits());
         output.innerHTML = '<div class="lines">' + r.html + '</div>';
         var digits = String(r.lines).length;
         output.style.setProperty('--gw', 'calc(' + (digits * 0.9 + 0.6).toFixed(1) + 'ch + 26px)');
@@ -256,7 +262,7 @@
   function fillLazy(blk) {
     var body = blk.querySelector(':scope > .body');
     if (body && body.dataset.lazy) {
-      body.innerHTML = C.renderBlockBody(state.tree, blk.dataset.p, unit(), state.collapsed);
+      body.innerHTML = C.renderBlockBody(state.tree, blk.dataset.p, unit(), state.collapsed, searchHits());
       delete body.dataset.lazy;
     }
   }
@@ -279,7 +285,7 @@
     if (!collapsed) {
       // свёрнутые потомки были не отрисованы — перерисуем содержимое блока целиком
       var body = blk.querySelector(':scope > .body');
-      body.innerHTML = C.renderBlockBody(state.tree, p, unit(), state.collapsed);
+      body.innerHTML = C.renderBlockBody(state.tree, p, unit(), state.collapsed, searchHits());
       delete body.dataset.lazy;
     }
     setBlock(blk, collapsed);
@@ -340,19 +346,92 @@
     }
     return true;
   }
+  // ---------- Поиск по результату ----------
+  // Обычный текст — поиск с подсветкой (без учёта регистра); запрос с «$» — переход по пути.
+  var searchCount = $('searchCount'), searchTimer = null;
+  var search = { q: '', matches: [], idx: -1 };
+  function isPathQuery(q) { return /^\$/.test(q); }
+  function searchHits() {
+    if (!search.q || !search.matches.length) return null;
+    var byLine = {};
+    for (var i = 0; i < search.matches.length; i++) {
+      var m = search.matches[i];
+      (byLine[m.no] || (byLine[m.no] = [])).push([m.start, m.end]);
+    }
+    return { byLine: byLine, cur: search.matches[search.idx] || null };
+  }
+  function updateSearchCount() {
+    var q = pathInput.value.trim();
+    pathInput.classList.remove('bad');
+    if (!q) { searchCount.textContent = ''; return; }
+    if (isPathQuery(q)) { searchCount.textContent = t('search.path'); return; }
+    if (!state.tree) { searchCount.textContent = t('search.prettyOnly'); return; }
+    if (!search.matches.length) { searchCount.textContent = t('search.none'); pathInput.classList.add('bad'); return; }
+    searchCount.textContent = t('search.count', { i: fmtNum(search.idx + 1), n: fmtNum(search.matches.length) + (search.matches.length >= 100000 ? '+' : '') });
+  }
+  /** Пересчитать совпадения (после ввода или изменения документа) */
+  function runSearch(reveal) {
+    var q = pathInput.value.trim();
+    var prevNo = search.matches[search.idx] ? search.matches[search.idx].no : -1;
+    search.q = q && !isPathQuery(q) ? q : '';
+    search.matches = search.q && state.tree ? C.searchTree(state.tree, search.q) : [];
+    search.idx = -1;
+    if (search.matches.length) {
+      search.idx = 0;
+      if (!reveal && prevNo >= 0) { // при правке документа остаёмся около прежнего места
+        for (var i = 0; i < search.matches.length; i++) if (search.matches[i].no >= prevNo) { search.idx = i; break; }
+      }
+    }
+    if (reveal && search.idx >= 0) showMatch();
+    else if (state.tree) renderOutput();
+    updateSearchCount();
+  }
+  /** Раскрыть узлы с текущим совпадением и прокрутить к нему */
+  function showMatch() {
+    var m = search.matches[search.idx];
+    if (!m) return;
+    for (var i = 0; i < m.chain.length; i++) if (state.collapsed.delete(m.chain[i])) state.level = null;
+    renderOutput();
+    var el = output.querySelector('mark.hit.cur');
+    if (el) el.scrollIntoView({ block: 'center', inline: 'nearest' });
+    updateSearchCount();
+  }
+  function stepMatch(dir) {
+    if (!search.q) { runSearch(true); return; }
+    if (!search.matches.length) return;
+    search.idx = (search.idx + dir + search.matches.length) % search.matches.length;
+    showMatch();
+  }
+  function focusSearch() {
+      pathInput.focus();
+    pathInput.select();
+  }
+  pathInput.addEventListener('input', function () {
+    clearTimeout(searchTimer);
+    var big = state.tree && state.tree.lineCount > 50000;
+    searchTimer = setTimeout(function () { runSearch(true); }, big ? 300 : 120);
+  });
   pathInput.addEventListener('keydown', function (e) {
+    var q = pathInput.value.trim();
     if (e.key === 'Enter') {
-      var ok = goToPath(pathInput.value);
-      pathInput.classList.toggle('bad', !ok);
-      if (!ok) toast(t('toast.pathNotFound', { p: pathInput.value }));
       e.preventDefault();
+      clearTimeout(searchTimer);
+      if (isPathQuery(q) || (q && !search.matches.length && /[.\[]/.test(q))) {
+        // путь: $.data.items[0] (или текст, похожий на путь, если совпадений нет)
+        var ok = goToPath(q);
+        pathInput.classList.toggle('bad', !ok);
+        if (!ok) toast(t('toast.pathNotFound', { p: q }));
+        return;
+      }
+      if (search.q !== q) runSearch(true); else stepMatch(e.shiftKey ? -1 : 1);
     } else if (e.key === 'Escape') {
       pathInput.value = '';
-      pathInput.classList.remove('bad');
+      runSearch(false);
       output.focus();
     }
   });
-  pathInput.addEventListener('input', function () { pathInput.classList.remove('bad'); });
+  $('searchPrev').addEventListener('click', function () { stepMatch(-1); });
+  $('searchNext').addEventListener('click', function () { stepMatch(1); });
 
   // ---------- Ошибка: показать место ----------
   function revealError(selectInput) {
@@ -597,6 +676,8 @@
     detachSession();
     setText('', { undoable: true, name: '' });
     pathInput.value = '';
+    search.q = ''; search.matches = []; search.idx = -1;
+    updateSearchCount();
     input.focus();
   }
   function openSession(id) {
@@ -767,6 +848,7 @@
     I.applyDOM(document, scLabel);
     input.placeholder = t('left.placeholder', { paste: isMac ? '⌘V' : 'Ctrl+V' });
     fillLangSelect();
+    updateSearchCount();
     if (updInfo && !updBar.hidden) {
       updText.textContent = t('upd.available', { v: updInfo.version });
       updInstall.textContent = t(updInfo.install === 'page' ? 'upd.download' : 'upd.install');
@@ -864,6 +946,7 @@
   document.addEventListener('keydown', function (e) {
     // перезагрузка страницы в окне программы не нужна (WebView2 слушает F5 и Ctrl+R)
     if (bridge && (e.key === 'F5' || ((e.ctrlKey || e.metaKey) && e.code === 'KeyR' && !e.shiftKey))) { e.preventDefault(); return; }
+    if (e.key === 'F3') { e.preventDefault(); stepMatch(e.shiftKey ? -1 : 1); return; }
     var mod = e.metaKey || e.ctrlKey;
     if (!mod || e.altKey) return;
     var handled = true;
@@ -872,7 +955,8 @@
     else if (e.code === 'BracketRight') levelUp();
     else if (e.code === 'KeyC' && e.shiftKey) copyOutput();
     else if (e.code === 'KeyR' && e.shiftKey) doRepair();
-    else if (e.code === 'KeyL' && !e.shiftKey) { pathInput.focus(); pathInput.select(); }
+    else if ((e.code === 'KeyL' || e.code === 'KeyF') && !e.shiftKey) focusSearch();
+    else if (e.code === 'KeyG') stepMatch(e.shiftKey ? -1 : 1);
     else if (e.code === 'KeyO' && !e.shiftKey) openFile();
     else if (e.code === 'KeyH' && e.shiftKey) setSidebar(!prefs.sidebar);
     else if (e.code === 'KeyN' && !e.shiftKey) newSession();
@@ -899,7 +983,7 @@
     levelDown: levelDown, levelUp: levelUp, expandAll: expandAll, collapseAll: collapseAll,
     copyOutput: copyOutput, setMode: setMode, open: openFile, repair: doRepair,
     revealError: function () { revealError(true); }, goToPath: goToPath, setTheme: applyTheme,
-    focusPath: function () { pathInput.focus(); pathInput.select(); },
+    focusPath: focusSearch, focusSearch: focusSearch, findNext: function () { stepMatch(1); }, findPrev: function () { stepMatch(-1); },
     newSession: newSession, toggleSidebar: function () { setSidebar(!prefs.sidebar); },
     flush: flushSave,
     flushAndQuit: function () { flushSave().then(function () { if (bridge) bridge({ action: 'quitReady' }); }); },

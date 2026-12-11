@@ -479,7 +479,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         editMenu.addItem(.separator())
         editMenu.addItem(jsItem(L("m.copyResult", "Copy Result"), "copyOutput", "c", [.command, .shift]))
         editMenu.addItem(jsItem(L("m.repair", "Fix JSON"), "repair", "r", [.command, .shift]))
-        editMenu.addItem(jsItem(L("m.goToPath", "Go to Path…"), "focusPath", "l"))
+        editMenu.addItem(jsItem(L("m.find", "Find…"), "focusSearch", "f"))
         editItem.submenu = editMenu
 
         // Вид
