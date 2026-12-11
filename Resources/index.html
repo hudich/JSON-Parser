@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'none'">
+<title>JSON Parser</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+ <div id="shell">
+  <nav id="rail" aria-label="Панель">
+    <button id="railHistory" class="rail-btn" title="История сессий (⌘⇧H / Ctrl+Shift+H)">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 10a6.5 6.5 0 1 0 2-4.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M3 3.2v3.3h3.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 6.3V10l2.6 1.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <span>История</span>
+    </button>
+    <button id="railNew" class="rail-btn" title="Новая сессия (⌘N / Ctrl+N)">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      <span>Новая</span>
+    </button>
+  </nav>
+  <aside id="sidebar">
+    <div class="sb-h">
+      <span class="ttl">История</span><span class="grow"></span>
+      <button id="sbNew" class="sb-new" title="Новая сессия">+ Новая</button>
+    </div>
+    <div class="sb-search"><input id="sbSearch" type="search" placeholder="Поиск по истории" spellcheck="false" autocomplete="off"></div>
+    <div id="sbList" class="sb-list"></div>
+    <div class="sb-f"><span id="sbTotal"></span><span class="grow"></span><button id="sbClearAll" class="link-danger">Очистить всё</button></div>
+  </aside>
+  <div id="workspace">
+  <header class="toolbar">
+    <div class="grp">
+      <button id="btnOpen" title="Открыть файл (⌘O / Ctrl+O)">Открыть…</button>
+      <button id="btnPaste" title="Вставить из буфера обмена как новую сессию">Вставить</button>
+      <button id="btnClear" title="Новая пустая сессия (⌘N / Ctrl+N)">Очистить</button>
+    </div>
+    <button id="btnRepair" title="Исправить битый JSON: запятые, кавычки, комментарии, незакрытые скобки, обёртку ```json (⌘⇧R)">✦ Исправить</button>
+    <div class="spacer"></div>
+    <button id="themeBtn" class="icon" title="Тема: как в системе">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.8a6.2 6.2 0 0 1 0 12.4z" fill="currentColor"/></svg>
+    </button>
+  </header>
+
+  <main id="split">
+    <section class="pane" id="leftPane">
+      <div class="pane-h">
+        <span class="ttl">Исходный текст</span><span id="inName" class="fname"></span><span class="grow"></span>
+        <label class="chk" title="Разрешить комментарии // и /* */ и хвостовые запятые (как в tsconfig, settings.json)"><input type="checkbox" id="lenientChk"> JSONC</label>
+        <span id="inMeta" class="meta"></span>
+      </div>
+      <div class="editor">
+        <div id="backdrop" aria-hidden="true"></div>
+        <textarea id="input" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"
+          placeholder='Вставьте JSON сюда (⌘V / Ctrl+V) или перетащите файл в окно&#10;&#10;Например: {"name":"Иван","tags":["a","b"],"age":30}'></textarea>
+      </div>
+    </section>
+    <div id="splitter" title="Потяните, чтобы изменить ширину; двойной щелчок — по умолчанию"></div>
+    <section class="pane" id="rightPane">
+      <div class="pane-h">
+        <span class="ttl">Результат</span>
+        <div class="seg" id="modeSeg">
+          <button data-mode="pretty" class="on" title="Форматированный вид">Форматировать</button>
+          <button data-mode="compact" title="В одну строку">Компактно</button>
+        </div>
+        <span class="grow"></span>
+        <button id="btnToInput" class="small" title="Заменить исходный текст результатом">⇤ В редактор</button>
+        <button id="btnCopy" class="primary small" title="Копировать результат (⌘⇧C / Ctrl+Shift+C)">Копировать</button>
+      </div>
+      <div class="pane-sub">
+        <div class="grp fold" id="foldGrp">
+          <button id="btnLvlDown" class="sq" title="Свернуть на уровень (⌘[ / Ctrl+[)">−</button>
+          <span id="lvlLabel" class="lvl">Уровень —</span>
+          <button id="btnLvlUp" class="sq" title="Развернуть на уровень (⌘] / Ctrl+])">+</button>
+          <button id="btnExpandAll" class="small" title="Развернуть всё (⌘⇧] / Ctrl+Shift+])">Развернуть всё</button>
+        </div>
+        <input id="pathInput" class="path-in" type="text" spellcheck="false" autocomplete="off" placeholder="Перейти к пути: data.items[0].id  ⏎   (⌘L)">
+        <select id="indentSel" class="mini" title="Отступ">
+          <option value="2">2 пробела</option>
+          <option value="4">4 пробела</option>
+          <option value="tab">Табуляция</option>
+        </select>
+        <select id="keyCaseSel" class="mini" title="Стиль имён ключей в результате">
+          <option value="none">Ключи как есть</option>
+          <option value="camel">camelCase</option>
+          <option value="snake">snake_case</option>
+        </select>
+        <label class="chk" title="Переносить длинные строки"><input type="checkbox" id="wrapChk"> Перенос</label>
+        <span class="grow"></span>
+        <span id="outMeta" class="meta"></span>
+      </div>
+      <div id="output" class="output" tabindex="0"></div>
+    </section>
+  </main>
+  </div>
+ </div>
+
+  <footer id="status">
+    <span id="stMsg" class="st-msg"></span><span class="grow"></span>
+    <span id="stPath" class="st-path" title="Путь к выбранной строке — щёлкните, чтобы скопировать"></span>
+    <span id="stInfo" class="st-info"></span>
+  </footer>
+  <div id="drop"><div>Отпустите файл, чтобы открыть</div></div>
+  <div id="toast"></div>
+  <input type="file" id="fileInput" accept=".json,.jsonc,.json5,.txt,application/json,text/plain" hidden>
+</div>
+<script src="core.js"></script>
+<script src="history.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
