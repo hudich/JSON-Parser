@@ -41,6 +41,7 @@ else
 fi
 
 cp Info.plist "$APP/Contents/Info.plist"
+printf 'APPL????' > "$APP/Contents/PkgInfo"
 cp Resources/index.html Resources/style.css Resources/core.js Resources/history.js Resources/app.js \
    Resources/AppIcon.icns "$APP/Contents/Resources/"
 
@@ -62,10 +63,20 @@ rm -rf "$DEST/$APP_NAME.app"
 ditto "$APP" "$DEST/$APP_NAME.app"
 
 # регистрируем в системе и в индексе Spotlight
+touch "$DEST/$APP_NAME.app"
 LSREG="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
-[[ -x "$LSREG" ]] && "$LSREG" -f "$DEST/$APP_NAME.app" || true
+[[ -x "$LSREG" ]] && "$LSREG" -f -R "$DEST/$APP_NAME.app" || true
 mdimport "$DEST/$APP_NAME.app" >/dev/null 2>&1 || true
 
 echo "✓ Установлено: $DEST/$APP_NAME.app"
-echo "  Ищите в Spotlight (⌘Пробел) по слову «JSON Parser»."
+sleep 2
+KIND="$(mdls -raw -name kMDItemContentType "$DEST/$APP_NAME.app" 2>/dev/null || true)"
+if [[ "$KIND" == "com.apple.application-bundle" ]]; then
+  echo "✓ Spotlight видит программу — ищите по ⌘Пробел → «JSON Parser»."
+else
+  echo "! Spotlight пока не проиндексировал программу (kMDItemContentType: ${KIND:-нет})."
+  echo "  Проверьте: Системные настройки → Spotlight → «Программы» включены,"
+  echo "  а папка $DEST не добавлена в исключения («Конфиденциальность»)."
+  echo "  Переиндексировать вручную: mdimport \"$DEST/$APP_NAME.app\""
+fi
 open "$DEST/$APP_NAME.app"
