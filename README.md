@@ -29,6 +29,7 @@
 | Windows 10 / 11 — x64 (большинство компьютеров) | [JSON-Parser-Windows-x64-setup.exe](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-Windows-x64-setup.exe) |
 | Windows 10 / 11 — ARM64 (Surface, Snapdragon) | [JSON-Parser-Windows-arm64-setup.exe](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-Windows-arm64-setup.exe) |
 | Windows 10 — 32 бита | [JSON-Parser-Windows-x86-setup.exe](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-Windows-x86-setup.exe) |
+| Windows — портативная версия, без установки (zip) | [x64](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-Windows-x64-portable.zip) · [ARM64](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-Windows-arm64-portable.zip) · [x86](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-Windows-x86-portable.zip) |
 | Linux — любой дистрибутив (AppImage) | x86_64: [JSON-Parser-Linux-x86_64.AppImage](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-Linux-x86_64.AppImage) · ARM64: [JSON-Parser-Linux-aarch64.AppImage](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-Linux-aarch64.AppImage) |
 | Linux — Debian / Ubuntu / Mint (deb) | amd64: [JSON-Parser-Linux-amd64.deb](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-Linux-amd64.deb) · arm64: [JSON-Parser-Linux-arm64.deb](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-Linux-arm64.deb) |
 | Linux — Fedora (rpm) | x86_64: [JSON-Parser-Linux-x86_64.rpm](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-Linux-x86_64.rpm) · aarch64: [JSON-Parser-Linux-aarch64.rpm](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-Linux-aarch64.rpm) |
@@ -96,6 +97,8 @@ xattr -dr com.apple.quarantine "/Applications/JSON Parser.app"
 - Новые версии программа предложит установить сама: меню «Справка → Проверить обновления» или автоматическая проверка раз в сутки.
 - Удаление — через «Параметры → Приложения».
 
+**Портативная версия** не требует установки: распакуйте zip в любую папку, например на флешку, и запустите `JSON Parser.exe`. История и настройки хранятся в папке `data` рядом с программой, в системе ничего не остаётся. Удалить - значит просто удалить папку. Ярлыков в «Пуске» и обновления в один клик у портативной версии нет: новую версию скачайте и распакуйте поверх старой, папку `data` не трогайте. Если программа сообщает, что нужен WebView2, установите его по ссылке из сообщения (на Windows 11 он уже есть).
+
 ### Linux
 
 **AppImage** — один файл, работает в большинстве дистрибутивов без установки:
@@ -125,6 +128,7 @@ sudo dnf install ./JSON-Parser-Linux-x86_64.rpm
 |---|---|
 | macOS | `~/Library/Application Support/JSON Parser/History` |
 | Windows | `%APPDATA%\io.github.hudich.jsonparser\History` |
+| Windows, портативная версия | папка `data\History` рядом с `JSON Parser.exe` |
 | Linux | `~/.local/share/io.github.hudich.jsonparser/History` |
 
 При удалении программы история остаётся — её можно удалить вручную или кнопкой «Очистить всё».
@@ -152,7 +156,6 @@ sudo dnf install ./JSON-Parser-Linux-x86_64.rpm
 
 ## Планы
 
-- портативная версия для Windows (запуск с флешки, история рядом с программой);
 - арабский и другие языки с письмом справа налево.
 
 ## Лицензия

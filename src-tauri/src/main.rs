@@ -11,7 +11,7 @@ use sha2::{Digest, Sha256};
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 use tauri::menu::{Menu, MenuBuilder, MenuEvent, SubmenuBuilder};
 use tauri::{AppHandle, Emitter, Manager, Theme, WebviewUrl, WebviewWindowBuilder, WindowEvent, Wry};
@@ -54,13 +54,40 @@ fn send(app: &AppHandle, msg: Value) {
     let _ = app.emit("native", msg);
 }
 
+// ---------------------------------------------------------------- Портативный режим
+
+/// Папка data рядом с программой, если рядом с exe лежит файл-метка «portable»
+/// и в папку можно писать. Тогда история и данные веб-движка (настройки) хранятся там,
+/// а не в профиле пользователя. Только Windows.
+fn portable_data() -> Option<&'static PathBuf> {
+    static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
+    DIR.get_or_init(|| {
+        if !cfg!(windows) {
+            return None;
+        }
+        let exe = std::env::current_exe().ok()?;
+        let base = exe.parent()?;
+        if !base.join("portable").is_file() {
+            return None;
+        }
+        let data = base.join("data");
+        fs::create_dir_all(&data).ok()?;
+        let probe = data.join(".write-test");
+        fs::write(&probe, b"").ok()?;
+        let _ = fs::remove_file(&probe);
+        Some(data)
+    })
+    .as_ref()
+}
+
 // ---------------------------------------------------------------- История
 
 fn hist_dir(app: &AppHandle) -> PathBuf {
-    let base = app
-        .path()
-        .app_data_dir()
-        .unwrap_or_else(|_| std::env::temp_dir().join("JSONParser"));
+    let base = portable_data().cloned().unwrap_or_else(|| {
+        app.path()
+            .app_data_dir()
+            .unwrap_or_else(|_| std::env::temp_dir().join("JSONParser"))
+    });
     let dir = base.join("History");
     let _ = fs::create_dir_all(&dir);
     dir
@@ -192,6 +219,9 @@ fn version_newer(a: &str, b: &str) -> bool {
 /// с ним можно перезаписать; deb и rpm обновляются через страницу релиза.
 #[cfg(windows)]
 fn self_update_asset() -> Option<String> {
+    if portable_data().is_some() {
+        return None; // портативную версию обновляют, скачав новый архив
+    }
     let arch = if cfg!(target_arch = "x86_64") {
         "x64"
     } else if cfg!(target_arch = "aarch64") {
@@ -556,9 +586,40 @@ fn set_app_user_model_id() {
     }
 }
 
+/// Без WebView2 окно не создать. Установщик ставит его сам, а портативной версии
+/// нужно сказать, что делать: показываем окно со ссылкой на установку от Microsoft.
+#[cfg(windows)]
+fn webview2_missing() -> bool {
+    use windows_sys::Win32::UI::Shell::ShellExecuteW;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, IDOK, MB_ICONWARNING, MB_OKCANCEL, SW_SHOWNORMAL};
+    if tauri::webview_version().is_ok() {
+        return false;
+    }
+    let ru = sys_locale::get_locale().map(|l| l.starts_with("ru")).unwrap_or(false);
+    let (title, text) = if ru {
+        ("JSON Parser", "Для работы программы нужен компонент Microsoft Edge WebView2.\n\nНажмите «ОК», чтобы открыть страницу загрузки, установите его и запустите программу снова.")
+    } else {
+        ("JSON Parser", "JSON Parser needs the Microsoft Edge WebView2 Runtime.\n\nClick OK to open the download page, install it and start the app again.")
+    };
+    let w = |s: &str| -> Vec<u16> { s.encode_utf16().chain(std::iter::once(0)).collect() };
+    let (title, text) = (w(title), w(text));
+    unsafe {
+        if MessageBoxW(std::ptr::null_mut(), text.as_ptr(), title.as_ptr(), MB_OKCANCEL | MB_ICONWARNING) == IDOK {
+            let (op, url) = (w("open"), w("https://developer.microsoft.com/microsoft-edge/webview2/"));
+            ShellExecuteW(std::ptr::null_mut(), op.as_ptr(), url.as_ptr(), std::ptr::null(), std::ptr::null(), SW_SHOWNORMAL);
+        }
+    }
+    true
+}
+
 fn main() {
     #[cfg(windows)]
-    set_app_user_model_id();
+    {
+        if webview2_missing() {
+            return;
+        }
+        set_app_user_model_id();
+    }
 
     tauri::Builder::default()
         .plugin(tauri_plugin_clipboard_manager::init())
@@ -578,7 +639,12 @@ fn main() {
             );
             // иконка окна (панель задач, Alt+Tab) — явно, окно создаётся из кода
             let icon = tauri::image::Image::from_bytes(include_bytes!("../icons/128x128@2x.png"))?;
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+            let mut builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()));
+            if let Some(data) = portable_data() {
+                // данные веб-движка (в том числе настройки страницы) — тоже рядом с программой
+                builder = builder.data_directory(data.join("WebView"));
+            }
+            builder
                 .title("JSON Parser")
                 .inner_size(1320.0, 820.0)
                 .min_inner_size(900.0, 520.0)

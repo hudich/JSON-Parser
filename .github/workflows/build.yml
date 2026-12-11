@@ -94,10 +94,20 @@ jobs:
         run: |
           ls -la src-tauri/target/${{ matrix.target }}/release/bundle/nsis/
           cp src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe JSON-Parser-Windows-${{ matrix.arch }}-setup.exe
+      - name: Портативная версия
+        shell: pwsh
+        run: |
+          $dir = "portable/JSON Parser"
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Copy-Item "src-tauri/target/${{ matrix.target }}/release/json-parser.exe" "$dir/JSON Parser.exe"
+          Set-Content "$dir/portable" "Этот файл включает портативный режим: история и настройки хранятся в папке data рядом с программой.`nThis file enables portable mode: history and settings are kept in the data folder next to the app."
+          Compress-Archive -Path $dir -DestinationPath "JSON-Parser-Windows-${{ matrix.arch }}-portable.zip"
       - uses: actions/upload-artifact@v5
         with:
           name: JSON-Parser-Windows-${{ matrix.arch }}
-          path: JSON-Parser-Windows-${{ matrix.arch }}-setup.exe
+          path: |
+            JSON-Parser-Windows-${{ matrix.arch }}-setup.exe
+            JSON-Parser-Windows-${{ matrix.arch }}-portable.zip
 
   linux:
     name: Сборка для Linux (${{ matrix.arch }})
