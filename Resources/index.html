@@ -84,7 +84,12 @@
           <button id="btnLvlUp" class="sq" data-i18n-title="fold.up" data-sc="]">+</button>
           <button id="btnExpandAll" class="small" data-i18n="fold.expandAll" data-i18n-title="fold.expandAllTitle" data-sc="Shift+]">Expand all</button>
         </div>
-        <input id="pathInput" class="path-in" type="text" spellcheck="false" autocomplete="off" data-i18n-ph="path.placeholder" data-i18n-title="path.placeholder" data-sc="L">
+        <div class="search-box">
+          <input id="searchInput" class="path-in" type="text" spellcheck="false" autocomplete="off" data-i18n-ph="search.placeholder" data-i18n-title="search.title" data-sc="F">
+          <span id="searchCount" class="search-count"></span>
+          <button id="searchPrev" class="sq nav" data-i18n-title="search.prev" data-sc="Shift+G">↑</button>
+          <button id="searchNext" class="sq nav" data-i18n-title="search.next" data-sc="G">↓</button>
+        </div>
         <select id="indentSel" class="mini" data-i18n-title="indent.title">
           <option value="2" data-i18n="indent.2">2 spaces</option>
           <option value="4" data-i18n="indent.4">4 spaces</option>

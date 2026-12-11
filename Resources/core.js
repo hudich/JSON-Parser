@@ -764,6 +764,71 @@
   }
   function escAttr(s) { return ESC_ATTR_RE.test(s) ? esc(s).replace(/"/g, '&quot;') : s; }
 
+  function partText(p) { return p.cls === 'sp' ? ' ' : p.cls === 'eofm' ? '' : p.text; }
+
+  /** Текст строки без отступа — в нём ищутся совпадения */
+  function lineFlat(line) {
+    var s = '';
+    for (var i = 0; i < line.parts.length; i++) s += partText(line.parts[i]);
+    return s;
+  }
+
+  /** Части строки с подсветкой совпадений: ranges = [[start, end], …] в координатах lineFlat */
+  function partsHTMLHits(parts, ranges, curStart) {
+    var out = '', pos = 0;
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i];
+      if (p.cls === 'eofm') { out += '<span class="eofm err"></span>'; continue; }
+      var t = partText(p), a = pos, b = pos + t.length, inner = '', cursor = a;
+      for (var k = 0; k < ranges.length; k++) {
+        var r = ranges[k];
+        if (r[1] <= a || r[0] >= b) continue;
+        var st = Math.max(r[0], a), en = Math.min(r[1], b);
+        inner += esc(t.slice(cursor - a, st - a)) + '<mark class="hit' + (r[0] === curStart ? ' cur' : '') + '">' + esc(t.slice(st - a, en - a)) + '</mark>';
+        cursor = en;
+      }
+      inner += esc(t.slice(cursor - a));
+      out += p.cls === 'sp' ? inner
+        : '<span class="' + p.cls + (p.err ? ' err' : '') + '"' + (p.title ? ' title="' + escAttr(p.title) + '"' : '') + '>' + inner + '</span>';
+      pos = b;
+    }
+    return out;
+  }
+
+  /**
+   * Ищет текст во всём дереве, включая свёрнутые узлы (без учёта регистра).
+   * Возвращает [{ no, start, end, chain }], chain — блоки, которые нужно раскрыть.
+   */
+  function searchTree(tree, query, limit) {
+    var q = String(query || '').toLowerCase();
+    var res = [];
+    if (!q) return res;
+    limit = limit || 100000;
+    var chain = [];
+    function scan(line, ch) {
+      if (res.length >= limit) return;
+      var flat = lineFlat(line).toLowerCase(), from = 0, at;
+      while ((at = flat.indexOf(q, from)) >= 0) {
+        res.push({ no: line.no, start: at, end: at + q.length, chain: ch });
+        if (res.length >= limit) return;
+        from = at + q.length;
+      }
+    }
+    (function walk(items) {
+      for (var i = 0; i < items.length && res.length < limit; i++) {
+        var it = items[i];
+        if (it.line) { scan(it.line, chain.slice()); continue; }
+        var b = it.block;
+        scan(b.open, chain.slice());
+        chain.push(b.path);
+        walk(b.children);
+        if (b.close) scan(b.close, chain.slice());
+        chain.pop();
+      }
+    })(tree.items);
+    return res;
+  }
+
   function partsHTML(parts) {
     var s = '';
     for (var i = 0; i < parts.length; i++) {
@@ -782,8 +847,13 @@
       : T('n.items', { n: n });
   }
 
-  function renderHTML(tree, unit, collapsed, root) {
+  function renderHTML(tree, unit, collapsed, root, hits) {
     var out = [];
+    var byLine = hits && hits.byLine, curNo = hits && hits.cur ? hits.cur.no : -1, curStart = hits && hits.cur ? hits.cur.start : -1;
+    function partsFor(line) {
+      var r = byLine && byLine[line.no];
+      return r ? partsHTMLHits(line.parts, r, line.no === curNo ? curStart : -1) : partsHTML(line.parts);
+    }
     var TOGGLE_TITLE = escAttr(T('t.toggle')), EXPAND_TITLE = escAttr(T('t.expand'));
     function lineDiv(line, kind, b) {
       var no = line.no;
@@ -791,7 +861,7 @@
       var s = '<div class="' + cls + '"' + (line.jpath ? ' data-path="' + escAttr(line.jpath) + '"' : '') +
         '><span class="g"><span class="no">' + no + '</span>' +
         (kind === 'op' ? '<span class="tg" title="' + TOGGLE_TITLE + '"></span>' : '<span class="tg0"></span>') +
-        '</span><span class="tx">' + esc(indentStr(unit, line.indent)) + partsHTML(line.parts);
+        '</span><span class="tx">' + esc(indentStr(unit, line.indent)) + partsFor(line);
       if (kind === 'op') {
         var closeTxt = b.close ? partsHTML(b.close.parts) : '';
         s += '<span class="sum"><span class="dots" title="' + EXPAND_TITLE + '">…</span>' + closeTxt + '<span class="cnt">' + countLabel(b) + '</span></span>';
@@ -821,7 +891,7 @@
   /** HTML содержимого одного блока — для ленивого разворачивания. */
   function renderBlockBody(tree, path, unit, collapsed) {
     var b = tree.byPath[path];
-    return b ? renderHTML(tree, unit, collapsed, b).html : '';
+    return b ? renderHTML(tree, unit, collapsed, b, arguments[4]).html : '';
   }
 
   function renderCompactHTML(analysis, opts) {
@@ -1084,6 +1154,7 @@
     renderHTML: renderHTML,
     renderCompactHTML: renderCompactHTML,
     renderBlockBody: renderBlockBody,
+    searchTree: searchTree,
     autoLevel: autoLevel,
     findPath: findPath,
     repair: repair,

@@ -164,7 +164,16 @@
     "m.view": "View", "m.history": "History", "m.levelDown": "Collapse One Level", "m.levelUp": "Expand One Level",
     "m.expandAll": "Expand All", "m.collapseAll": "Collapse to First Level", "m.fullScreen": "Enter Full Screen",
     "m.window": "Window", "m.minimize": "Minimize", "m.zoom": "Zoom",
-    "n.readFail": "Could not read the file", "n.chooseFile": "Choose a JSON file"
+    "n.readFail": "Could not read the file", "n.chooseFile": "Choose a JSON file",
+    "search.placeholder": "Search the result  ·  $.path to jump",
+    "search.title": "Find text in the result: Enter — next, Shift+Enter — previous. A query starting with $ jumps to a path, e.g. $.data.items[0]",
+    "search.count": "{i} of {n}",
+    "search.none": "No matches",
+    "search.prev": "Previous match",
+    "search.next": "Next match",
+    "search.path": "⏎ jump to path",
+    "search.prettyOnly": "in Pretty mode",
+    "m.find": "Find…"
   };
 
   // ===================================================================== Русский
@@ -318,7 +327,16 @@
     "m.view": "Вид", "m.history": "История", "m.levelDown": "Свернуть на уровень", "m.levelUp": "Развернуть на уровень",
     "m.expandAll": "Развернуть всё", "m.collapseAll": "Свернуть до первого уровня", "m.fullScreen": "Во весь экран",
     "m.window": "Окно", "m.minimize": "Свернуть", "m.zoom": "Масштаб",
-    "n.readFail": "Не удалось прочитать файл", "n.chooseFile": "Выберите файл JSON"
+    "n.readFail": "Не удалось прочитать файл", "n.chooseFile": "Выберите файл JSON",
+    "search.placeholder": "Поиск по результату  ·  $.путь — переход",
+    "search.title": "Найти текст в результате: Enter — следующее, Shift+Enter — предыдущее. Запрос, начинающийся с $, — переход по пути, например $.data.items[0]",
+    "search.count": "{i} из {n}",
+    "search.none": "Не найдено",
+    "search.prev": "Предыдущее совпадение",
+    "search.next": "Следующее совпадение",
+    "search.path": "⏎ — к пути",
+    "search.prettyOnly": "в режиме «Форматировать»",
+    "m.find": "Найти…"
   };
 
   // ===================================================================== Українська
@@ -444,7 +462,16 @@
     "m.view": "Вигляд", "m.history": "Історія", "m.levelDown": "Згорнути на рівень", "m.levelUp": "Розгорнути на рівень",
     "m.expandAll": "Розгорнути все", "m.collapseAll": "Згорнути до першого рівня", "m.fullScreen": "На весь екран",
     "m.window": "Вікно", "m.minimize": "Згорнути", "m.zoom": "Масштаб",
-    "n.readFail": "Не вдалося прочитати файл", "n.chooseFile": "Виберіть файл JSON"
+    "n.readFail": "Не вдалося прочитати файл", "n.chooseFile": "Виберіть файл JSON",
+    "search.placeholder": "Пошук у результаті  ·  $.шлях — перехід",
+    "search.title": "Знайти текст у результаті: Enter — наступне, Shift+Enter — попереднє. Запит, що починається з $, — перехід за шляхом, наприклад $.data.items[0]",
+    "search.count": "{i} з {n}",
+    "search.none": "Не знайдено",
+    "search.prev": "Попередній збіг",
+    "search.next": "Наступний збіг",
+    "search.path": "⏎ — до шляху",
+    "search.prettyOnly": "у режимі «Форматувати»",
+    "m.find": "Знайти…"
   };
 
   // ===================================================================== 中文（简体）
@@ -557,7 +584,16 @@
     "m.copyResult": "复制结果", "m.repair": "修复 JSON", "m.goToPath": "跳转到路径…",
     "m.view": "显示", "m.history": "历史", "m.levelDown": "折叠一级", "m.levelUp": "展开一级", "m.expandAll": "全部展开",
     "m.collapseAll": "折叠到第一级", "m.fullScreen": "进入全屏幕", "m.window": "窗口", "m.minimize": "最小化", "m.zoom": "缩放",
-    "n.readFail": "无法读取文件", "n.chooseFile": "选择一个 JSON 文件"
+    "n.readFail": "无法读取文件", "n.chooseFile": "选择一个 JSON 文件",
+    "search.placeholder": "在结果中搜索  ·  $.路径 跳转",
+    "search.title": "在结果中查找文本：Enter 下一个，Shift+Enter 上一个。以 $ 开头的查询会跳转到路径，例如 $.data.items[0]",
+    "search.count": "{i} / {n}",
+    "search.none": "无匹配",
+    "search.prev": "上一个匹配",
+    "search.next": "下一个匹配",
+    "search.path": "⏎ 跳转到路径",
+    "search.prettyOnly": "仅限“格式化”模式",
+    "m.find": "查找…"
   };
 
   // ===================================================================== 日本語
@@ -670,7 +706,16 @@
     "m.copyResult": "結果をコピー", "m.repair": "JSON を修正", "m.goToPath": "パスへ移動…",
     "m.view": "表示", "m.history": "履歴", "m.levelDown": "1 階層折りたたむ", "m.levelUp": "1 階層展開する", "m.expandAll": "すべて展開",
     "m.collapseAll": "第 1 階層まで折りたたむ", "m.fullScreen": "フルスクリーンにする", "m.window": "ウインドウ", "m.minimize": "しまう", "m.zoom": "拡大/縮小",
-    "n.readFail": "ファイルを読み込めませんでした", "n.chooseFile": "JSON ファイルを選択"
+    "n.readFail": "ファイルを読み込めませんでした", "n.chooseFile": "JSON ファイルを選択",
+    "search.placeholder": "結果を検索  ·  $.パス で移動",
+    "search.title": "結果内のテキストを検索：Enter で次、Shift+Enter で前へ。$ で始まるクエリはパスへ移動します（例：$.data.items[0]）",
+    "search.count": "{i} / {n}",
+    "search.none": "一致なし",
+    "search.prev": "前の一致",
+    "search.next": "次の一致",
+    "search.path": "⏎ でパスへ移動",
+    "search.prettyOnly": "「整形」モードのみ",
+    "m.find": "検索…"
   };
 
   // ===================================================================== 한국어
@@ -783,7 +828,16 @@
     "m.copyResult": "결과 복사", "m.repair": "JSON 수정", "m.goToPath": "경로로 이동…",
     "m.view": "보기", "m.history": "기록", "m.levelDown": "한 단계 접기", "m.levelUp": "한 단계 펼치기", "m.expandAll": "모두 펼치기",
     "m.collapseAll": "첫 단계까지 접기", "m.fullScreen": "전체 화면 시작", "m.window": "윈도우", "m.minimize": "최소화", "m.zoom": "확대/축소",
-    "n.readFail": "파일을 읽을 수 없습니다", "n.chooseFile": "JSON 파일 선택"
+    "n.readFail": "파일을 읽을 수 없습니다", "n.chooseFile": "JSON 파일 선택",
+    "search.placeholder": "결과에서 검색  ·  $.경로 로 이동",
+    "search.title": "결과에서 텍스트 찾기: Enter 다음, Shift+Enter 이전. $로 시작하는 검색어는 경로로 이동합니다(예: $.data.items[0])",
+    "search.count": "{i} / {n}",
+    "search.none": "일치 없음",
+    "search.prev": "이전 일치",
+    "search.next": "다음 일치",
+    "search.path": "⏎ 경로로 이동",
+    "search.prettyOnly": "'정렬' 모드에서만",
+    "m.find": "찾기…"
   };
 
   // ===================================================================== Deutsch
@@ -897,7 +951,16 @@
     "m.copyResult": "Ergebnis kopieren", "m.repair": "JSON reparieren", "m.goToPath": "Zu Pfad springen…",
     "m.view": "Darstellung", "m.history": "Verlauf", "m.levelDown": "Eine Ebene einklappen", "m.levelUp": "Eine Ebene ausklappen", "m.expandAll": "Alles ausklappen",
     "m.collapseAll": "Bis zur ersten Ebene einklappen", "m.fullScreen": "Vollbildmodus", "m.window": "Fenster", "m.minimize": "Im Dock ablegen", "m.zoom": "Zoomen",
-    "n.readFail": "Datei konnte nicht gelesen werden", "n.chooseFile": "JSON-Datei auswählen"
+    "n.readFail": "Datei konnte nicht gelesen werden", "n.chooseFile": "JSON-Datei auswählen",
+    "search.placeholder": "Im Ergebnis suchen  ·  $.Pfad zum Springen",
+    "search.title": "Text im Ergebnis suchen: Enter — nächster, Umschalt+Enter — vorheriger Treffer. Eine Anfrage mit $ springt zu einem Pfad, z. B. $.data.items[0]",
+    "search.count": "{i} von {n}",
+    "search.none": "Keine Treffer",
+    "search.prev": "Vorheriger Treffer",
+    "search.next": "Nächster Treffer",
+    "search.path": "⏎ zum Pfad",
+    "search.prettyOnly": "im Modus „Formatiert“",
+    "m.find": "Suchen…"
   };
 
   // ===================================================================== Français
@@ -1011,7 +1074,16 @@
     "m.copyResult": "Copier le résultat", "m.repair": "Réparer le JSON", "m.goToPath": "Aller au chemin…",
     "m.view": "Présentation", "m.history": "Historique", "m.levelDown": "Replier d’un niveau", "m.levelUp": "Déplier d’un niveau", "m.expandAll": "Tout déplier",
     "m.collapseAll": "Replier au premier niveau", "m.fullScreen": "Plein écran", "m.window": "Fenêtre", "m.minimize": "Placer dans le Dock", "m.zoom": "Réduire/agrandir",
-    "n.readFail": "Impossible de lire le fichier", "n.chooseFile": "Choisissez un fichier JSON"
+    "n.readFail": "Impossible de lire le fichier", "n.chooseFile": "Choisissez un fichier JSON",
+    "search.placeholder": "Rechercher dans le résultat  ·  $.chemin pour y aller",
+    "search.title": "Rechercher du texte dans le résultat : Entrée — suivant, Maj+Entrée — précédent. Une requête commençant par $ va à un chemin, p. ex. $.data.items[0]",
+    "search.count": "{i} sur {n}",
+    "search.none": "Aucun résultat",
+    "search.prev": "Occurrence précédente",
+    "search.next": "Occurrence suivante",
+    "search.path": "⏎ aller au chemin",
+    "search.prettyOnly": "en mode « Formaté »",
+    "m.find": "Rechercher…"
   };
 
   // ===================================================================== Español
@@ -1125,7 +1197,16 @@
     "m.copyResult": "Copiar resultado", "m.repair": "Reparar JSON", "m.goToPath": "Ir a la ruta…",
     "m.view": "Visualización", "m.history": "Historial", "m.levelDown": "Contraer un nivel", "m.levelUp": "Expandir un nivel", "m.expandAll": "Expandir todo",
     "m.collapseAll": "Contraer al primer nivel", "m.fullScreen": "Pantalla completa", "m.window": "Ventana", "m.minimize": "Minimizar", "m.zoom": "Zoom",
-    "n.readFail": "No se pudo leer el archivo", "n.chooseFile": "Elija un archivo JSON"
+    "n.readFail": "No se pudo leer el archivo", "n.chooseFile": "Elija un archivo JSON",
+    "search.placeholder": "Buscar en el resultado  ·  $.ruta para ir",
+    "search.title": "Buscar texto en el resultado: Intro — siguiente, Mayús+Intro — anterior. Una consulta que empieza por $ salta a una ruta, p. ej. $.data.items[0]",
+    "search.count": "{i} de {n}",
+    "search.none": "Sin coincidencias",
+    "search.prev": "Coincidencia anterior",
+    "search.next": "Coincidencia siguiente",
+    "search.path": "⏎ ir a la ruta",
+    "search.prettyOnly": "en modo «Formateado»",
+    "m.find": "Buscar…"
   };
 
   // ===================================================================== Português
@@ -1239,7 +1320,16 @@
     "m.copyResult": "Copiar resultado", "m.repair": "Corrigir JSON", "m.goToPath": "Ir para o caminho…",
     "m.view": "Visualizar", "m.history": "Histórico", "m.levelDown": "Recolher um nível", "m.levelUp": "Expandir um nível", "m.expandAll": "Expandir tudo",
     "m.collapseAll": "Recolher até o primeiro nível", "m.fullScreen": "Tela cheia", "m.window": "Janela", "m.minimize": "Minimizar", "m.zoom": "Zoom",
-    "n.readFail": "Não foi possível ler o arquivo", "n.chooseFile": "Escolha um arquivo JSON"
+    "n.readFail": "Não foi possível ler o arquivo", "n.chooseFile": "Escolha um arquivo JSON",
+    "search.placeholder": "Pesquisar no resultado  ·  $.caminho para ir",
+    "search.title": "Encontrar texto no resultado: Enter — próximo, Shift+Enter — anterior. Uma consulta que começa com $ vai para um caminho, ex.: $.data.items[0]",
+    "search.count": "{i} de {n}",
+    "search.none": "Nenhuma ocorrência",
+    "search.prev": "Ocorrência anterior",
+    "search.next": "Próxima ocorrência",
+    "search.path": "⏎ ir para o caminho",
+    "search.prettyOnly": "no modo “Formatado”",
+    "m.find": "Localizar…"
   };
 
   // ===================================================================== Italiano
@@ -1353,7 +1443,16 @@
     "m.copyResult": "Copia risultato", "m.repair": "Correggi JSON", "m.goToPath": "Vai al percorso…",
     "m.view": "Vista", "m.history": "Cronologia", "m.levelDown": "Comprimi di un livello", "m.levelUp": "Espandi di un livello", "m.expandAll": "Espandi tutto",
     "m.collapseAll": "Comprimi al primo livello", "m.fullScreen": "Schermo intero", "m.window": "Finestra", "m.minimize": "Contrai", "m.zoom": "Ridimensiona",
-    "n.readFail": "Impossibile leggere il file", "n.chooseFile": "Scegli un file JSON"
+    "n.readFail": "Impossibile leggere il file", "n.chooseFile": "Scegli un file JSON",
+    "search.placeholder": "Cerca nel risultato  ·  $.percorso per andarci",
+    "search.title": "Trova testo nel risultato: Invio — successivo, Maiusc+Invio — precedente. Una ricerca che inizia con $ va a un percorso, es. $.data.items[0]",
+    "search.count": "{i} di {n}",
+    "search.none": "Nessuna corrispondenza",
+    "search.prev": "Corrispondenza precedente",
+    "search.next": "Corrispondenza successiva",
+    "search.path": "⏎ vai al percorso",
+    "search.prettyOnly": "in modalità «Formattato»",
+    "m.find": "Trova…"
   };
 
   // ===================================================================== Türkçe
@@ -1467,7 +1566,16 @@
     "m.copyResult": "Sonucu Kopyala", "m.repair": "JSON'u Düzelt", "m.goToPath": "Yola Git…",
     "m.view": "Görüntü", "m.history": "Geçmiş", "m.levelDown": "Bir Düzey Daralt", "m.levelUp": "Bir Düzey Genişlet", "m.expandAll": "Tümünü Genişlet",
     "m.collapseAll": "İlk Düzeye Daralt", "m.fullScreen": "Tam Ekrana Geç", "m.window": "Pencere", "m.minimize": "Küçült", "m.zoom": "Büyüt/Küçült",
-    "n.readFail": "Dosya okunamadı", "n.chooseFile": "Bir JSON dosyası seçin"
+    "n.readFail": "Dosya okunamadı", "n.chooseFile": "Bir JSON dosyası seçin",
+    "search.placeholder": "Sonuçta ara  ·  $.yol ile git",
+    "search.title": "Sonuçta metin bul: Enter — sonraki, Shift+Enter — önceki. $ ile başlayan sorgu bir yola gider, ör. $.data.items[0]",
+    "search.count": "{i} / {n}",
+    "search.none": "Eşleşme yok",
+    "search.prev": "Önceki eşleşme",
+    "search.next": "Sonraki eşleşme",
+    "search.path": "⏎ yola git",
+    "search.prettyOnly": "\"Biçimli\" modunda",
+    "m.find": "Bul…"
   };
 
   // =====================================================================
