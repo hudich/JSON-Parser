@@ -21,6 +21,10 @@
   var bridge = null;
   if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.native) {
     bridge = function (m) { window.webkit.messageHandlers.native.postMessage(m); };
+  } else if (window.__TAURI__ && window.__TAURI__.core) {
+    // Windows / Linux: оболочка на Tauri 2 (команда native, ответы — событием native)
+    bridge = function (m) { window.__TAURI__.core.invoke('native', { msg: m }); };
+    window.__TAURI__.event.listen('native', function (e) { window.__native(e.payload); });
   } else if (window.chrome && window.chrome.webview) {
     bridge = function (m) { window.chrome.webview.postMessage(m); };
   }
@@ -705,6 +709,7 @@
       case 'available':
         updInfo = m;
         updText.textContent = t('upd.available', { v: m.version });
+        updInstall.textContent = t(m.install === 'page' ? 'upd.download' : 'upd.install');
         $('updNotes').title = m.notes || '';
         updInstall.disabled = false;
         updBar.hidden = false;
@@ -722,6 +727,10 @@
     }
   }
   updInstall.addEventListener('click', function () {
+    if (updInfo && updInfo.install === 'page') { // Windows / Linux: установщик со страницы релиза
+      if (bridge && updInfo.page) bridge({ action: 'openURL', url: updInfo.page });
+      return;
+    }
     updInstall.disabled = true;
     flushSave().then(function () { if (bridge) bridge({ action: 'update', op: 'install' }); });
   });
@@ -758,7 +767,10 @@
     I.applyDOM(document, scLabel);
     input.placeholder = t('left.placeholder', { paste: isMac ? '⌘V' : 'Ctrl+V' });
     fillLangSelect();
-    if (updInfo && !updBar.hidden) updText.textContent = t('upd.available', { v: updInfo.version });
+    if (updInfo && !updBar.hidden) {
+      updText.textContent = t('upd.available', { v: updInfo.version });
+      updInstall.textContent = t(updInfo.install === 'page' ? 'upd.download' : 'upd.install');
+    }
     if (bridge) bridge({ action: 'menu', lang: I.getLang(), strings: menuStrings() });
     if (!first) {
       applyTheme(prefs.theme);
@@ -850,6 +862,8 @@
 
   // ---------- Клавиатура (по физическим клавишам — работает и в русской раскладке) ----------
   document.addEventListener('keydown', function (e) {
+    // перезагрузка страницы в окне программы не нужна (WebView2 слушает F5 и Ctrl+R)
+    if (bridge && (e.key === 'F5' || ((e.ctrlKey || e.metaKey) && e.code === 'KeyR' && !e.shiftKey))) { e.preventDefault(); return; }
     var mod = e.metaKey || e.ctrlKey;
     if (!mod || e.altKey) return;
     var handled = true;
@@ -890,6 +904,7 @@
     flush: flushSave,
     flushAndQuit: function () { flushSave().then(function () { if (bridge) bridge({ action: 'quitReady' }); }); },
     history: function () { return histItems.slice(); }, session: function () { return session; },
+    toastKey: function (key) { toast(t(key)); },
     checkUpdates: function () { if (bridge) bridge({ action: 'update', op: 'check', manual: true }); },
     setLanguage: function (code) { prefs.lang = code || 'auto'; savePrefs(); applyLanguage(false); },
     state: state, prefs: prefs
@@ -909,5 +924,6 @@
   loadHistory();
   if (window.__nativeVersion) $('appVer').textContent = 'v' + window.__nativeVersion;
   autoCheckUpdates();
+  if (bridge) bridge({ action: 'ready' }); // оболочка может слать сообщения (файл из «Открыть с помощью» и т. п.)
   input.focus();
 })();

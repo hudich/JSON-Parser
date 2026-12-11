@@ -428,6 +428,36 @@ with sync_playwright() as p:
     check("ручная проверка: «у вас последняя версия»", "последняя версия (1.0.0)" in page.inner_text("#toast"), page.inner_text("#toast"))
     ctx.close()
 
+    print("\n18. Мост Tauri (Windows / Linux)")
+    ctx = browser.new_context(viewport={"width": 1280, "height": 800}, locale="ru-RU", bypass_csp=True)
+    ctx.add_init_script("""window.__calls = []; window.__listeners = {};
+        window.__TAURI__ = { core: { invoke: (cmd, args) => { window.__calls.push([cmd, JSON.parse(JSON.stringify(args.msg))]); return Promise.resolve(); } },
+                             event: { listen: (name, cb) => { window.__listeners[name] = cb; return Promise.resolve(() => {}); } } };
+        window.__nativeVersion = '1.0.0';""")
+    page = ctx.new_page(); errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(URL)
+    calls = page.evaluate("window.__calls")
+    check("команды идут в invoke('native', {msg})", calls and all(c[0] == "native" for c in calls), calls[:3])
+    check("страница сообщает оболочке о готовности", any(c[1].get("action") == "ready" for c in calls))
+    check("подписка на событие native", page.evaluate("typeof window.__listeners.native") == "function")
+    page.evaluate("window.__listeners.native({payload: {type: 'receive', text: '{\"win\":1}', source: 'file', name: 'from-explorer.json'}})")
+    check("файл из «Открыть с помощью» открывается", page.inner_text("#inName") == "from-explorer.json" and "корректен" in status(page))
+    page.evaluate("window.__listeners.native({payload: {type: 'update', state: 'available', version: '1.2.0', current: '1.0.0', install: 'page', page: 'https://github.com/hudich/JSON-Parser/releases/tag/v1.2.0'}})")
+    check("на Windows/Linux кнопка «Скачать»", page.inner_text("#updInstall") == "Скачать", page.inner_text("#updInstall"))
+    page.click("#updInstall")
+    calls = page.evaluate("window.__calls")
+    check("«Скачать» открывает страницу релиза", any(c[1].get("action") == "openURL" and c[1]["url"].endswith("v1.2.0") for c in calls))
+    check("установка поверх не запускается", not any(c[1].get("action") == "update" and c[1].get("op") == "install" for c in calls))
+    prevented = page.evaluate("""() => { const ev = new KeyboardEvent('keydown', {key: 'F5', cancelable: true, bubbles: true});
+        document.dispatchEvent(ev); const ev2 = new KeyboardEvent('keydown', {key: 'r', code: 'KeyR', ctrlKey: true, cancelable: true, bubbles: true});
+        document.dispatchEvent(ev2); return ev.defaultPrevented && ev2.defaultPrevented; }""")
+    check("F5 и Ctrl+R не перезагружают окно программы", prevented)
+    page.evaluate("window.__listeners.native({payload: {type: 'call', fn: 'toastKey', arg: 'toast.readFail'}})")
+    check("сообщение оболочки «не удалось прочитать файл» переводится", "Не удалось прочитать файл" in page.inner_text("#toast"))
+    check("нет JS-ошибок с мостом Tauri", not errs, errs)
+    ctx.close()
+
     if SHOTS:
         for scheme in ["dark"]:
             ctx, page, _ = run(browser, scheme)
