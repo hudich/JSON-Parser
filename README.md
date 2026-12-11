@@ -13,7 +13,7 @@
   <a href="https://github.com/hudich/JSON-Parser/actions/workflows/build.yml"><img src="https://github.com/hudich/JSON-Parser/actions/workflows/build.yml/badge.svg" alt="Сборка и тесты"></a>
   <img src="https://img.shields.io/badge/macOS-11%2B-black?logo=apple" alt="macOS 11+">
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows" alt="Windows 10/11">
-  <img src="https://img.shields.io/badge/Linux-AppImage%20%7C%20deb-FCC624?logo=linux&logoColor=black" alt="Linux">
+  <img src="https://img.shields.io/badge/Linux-AppImage%20%7C%20deb%20%7C%20rpm-FCC624?logo=linux&logoColor=black" alt="Linux">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/hudich/JSON-Parser" alt="MIT"></a>
 </p>
 
@@ -26,9 +26,12 @@
 | Система | Файл |
 |---|---|
 | macOS 11+ (Apple Silicon и Intel) | [JSON-Parser-macOS.zip](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-macOS.zip) |
-| Windows 10 / 11 (x64) | [JSON-Parser-Windows-x64-setup.exe](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-Windows-x64-setup.exe) |
-| Linux x64, любой дистрибутив | [JSON-Parser-Linux-x86_64.AppImage](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-Linux-x86_64.AppImage) |
-| Linux x64, Debian / Ubuntu / Mint | [JSON-Parser-Linux-amd64.deb](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-Linux-amd64.deb) |
+| Windows 10 / 11 — x64 (большинство компьютеров) | [JSON-Parser-Windows-x64-setup.exe](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-Windows-x64-setup.exe) |
+| Windows 10 / 11 — ARM64 (Surface, Snapdragon) | [JSON-Parser-Windows-arm64-setup.exe](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-Windows-arm64-setup.exe) |
+| Windows 10 — 32 бита | [JSON-Parser-Windows-x86-setup.exe](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-Windows-x86-setup.exe) |
+| Linux — любой дистрибутив (AppImage) | x86_64: [JSON-Parser-Linux-x86_64.AppImage](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-Linux-x86_64.AppImage) · ARM64: [JSON-Parser-Linux-aarch64.AppImage](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-Linux-aarch64.AppImage) |
+| Linux — Debian / Ubuntu / Mint (deb) | amd64: [JSON-Parser-Linux-amd64.deb](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-Linux-amd64.deb) · arm64: [JSON-Parser-Linux-arm64.deb](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-Linux-arm64.deb) |
+| Linux — Fedora / RHEL / openSUSE (rpm) | x86_64: [JSON-Parser-Linux-x86_64.rpm](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-Linux-x86_64.rpm) · aarch64: [JSON-Parser-Linux-aarch64.rpm](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-Linux-aarch64.rpm) |
 
 Все версии — на странице [релизов](https://github.com/hudich/JSON-Parser/releases). Подробности установки — [ниже](#установка).
 
@@ -92,7 +95,7 @@ xattr -dr com.apple.quarantine "/Applications/JSON Parser.app"
 
 ### Windows 10 / 11
 
-Скачайте и запустите `JSON-Parser-Windows-x64-setup.exe`. Права администратора не нужны: программа ставится для текущего пользователя и появляется в «Пуске» и поиске Windows.
+Скачайте установщик для своего процессора (x64 — почти все компьютеры, ARM64 — ноутбуки на Snapdragon и Surface Pro X, x86 — 32-битная Windows 10) и запустите его. Права администратора не нужны: программа ставится для текущего пользователя и появляется в «Пуске» и поиске Windows.
 
 - Установщик не подписан, поэтому SmartScreen может показать «Windows защитила ваш компьютер» — нажмите «Подробнее» → «Выполнить в любом случае».
 - Программе нужен компонент WebView2. В Windows 11 и почти во всех Windows 10 он уже есть; если нет, установщик скачает его сам.
@@ -113,7 +116,13 @@ chmod +x JSON-Parser-Linux-x86_64.AppImage
 sudo apt install ./JSON-Parser-Linux-amd64.deb
 ```
 
-Нужна Ubuntu 22.04 / Debian 12 или новее (WebKitGTK 4.1).
+**rpm** (Fedora, RHEL, openSUSE и др.):
+
+```bash
+sudo dnf install ./JSON-Parser-Linux-x86_64.rpm
+```
+
+Для deb и rpm нужна система с WebKitGTK 4.1: Ubuntu 22.04, Debian 12, Fedora 37 или новее. Для ARM64 берите файлы с `aarch64` / `arm64` в имени.
 
 ### Где хранится история
 
@@ -181,11 +190,10 @@ pip install playwright && python3 tests/e2e_test.py
 git tag v1.1.0 && git push origin v1.1.0
 ```
 
-GitHub Actions прогонит тесты, соберёт версии для macOS, Windows и Linux с номером из тега и прикрепит их к релизу. Установленные копии увидят его при следующей проверке обновлений.
+GitHub Actions прогонит тесты, соберёт версии для macOS, Windows (x64, x86, ARM64) и Linux (x86_64, ARM64 — AppImage, deb, rpm) с номером из тега и прикрепит их к релизу. Установленные копии увидят его при следующей проверке обновлений.
 
 ## Планы
 
-- Windows x86 и ARM64, Linux ARM64 и rpm;
 - автоустановка обновлений на Windows и Linux (подписанные пакеты Tauri);
 - арабский и другие языки с письмом справа налево.
 
