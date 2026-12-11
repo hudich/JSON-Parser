@@ -1,0 +1,61 @@
+name: Сборка и тесты
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: Тесты парсера и интерфейса
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Модульные тесты ядра (ошибки, фаззинг, исправление)
+        run: node --test tests/core.test.js
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Функциональные тесты интерфейса в Chrome
+        run: |
+          pip install playwright
+          python tests/e2e_test.py
+
+  macos:
+    name: Сборка для macOS
+    runs-on: macos-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Версия из тега
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          plutil -replace CFBundleShortVersionString -string "${GITHUB_REF_NAME#v}" Info.plist
+          plutil -replace CFBundleVersion -string "${GITHUB_RUN_NUMBER}" Info.plist
+      - name: Компиляция (Apple Silicon + Intel)
+        run: UNIVERSAL=1 bash install.sh --build
+      - name: Проверка сборки
+        run: |
+          lipo -info "build/JSON Parser.app/Contents/MacOS/JSONParser"
+          plutil -lint "build/JSON Parser.app/Contents/Info.plist"
+          codesign --verify --verbose "build/JSON Parser.app"
+      - name: Архив
+        run: ditto -c -k --keepParent "build/JSON Parser.app" "JSON-Parser-macOS.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JSON-Parser-macOS
+          path: JSON-Parser-macOS.zip
+      - name: Релиз (для тегов v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: JSON-Parser-macOS.zip
+          generate_release_notes: true
