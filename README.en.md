@@ -31,7 +31,7 @@
 | Windows 10 — 32-bit | [JSON-Parser-Windows-x86-setup.exe](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-Windows-x86-setup.exe) |
 | Linux — any distribution (AppImage) | x86_64: [JSON-Parser-Linux-x86_64.AppImage](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-Linux-x86_64.AppImage) · ARM64: [JSON-Parser-Linux-aarch64.AppImage](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-Linux-aarch64.AppImage) |
 | Linux — Debian / Ubuntu / Mint (deb) | amd64: [JSON-Parser-Linux-amd64.deb](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-Linux-amd64.deb) · arm64: [JSON-Parser-Linux-arm64.deb](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-Linux-arm64.deb) |
-| Linux — Fedora / RHEL / openSUSE (rpm) | x86_64: [JSON-Parser-Linux-x86_64.rpm](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-Linux-x86_64.rpm) · aarch64: [JSON-Parser-Linux-aarch64.rpm](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-Linux-aarch64.rpm) |
+| Linux — Fedora (rpm) | x86_64: [JSON-Parser-Linux-x86_64.rpm](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-Linux-x86_64.rpm) · aarch64: [JSON-Parser-Linux-aarch64.rpm](https://github.com/hudich/JSON-Parser/releases/latest/download/JSON-Parser-Linux-aarch64.rpm) |
 
 All versions are on the [releases page](https://github.com/hudich/JSON-Parser/releases). Installation details are [below](#installation).
 
@@ -73,21 +73,15 @@ One button repairs broken JSON: trailing and missing commas, single and typograp
 
 ### macOS
 
-**Build from source (recommended).** You need the Xcode command line tools — once: `xcode-select --install`. Then:
-
-```bash
-git clone https://github.com/hudich/JSON-Parser.git
-cd JSON-Parser
-bash install.sh
-```
-
-The script builds the app for your CPU, installs it into Applications and registers it with Spotlight. New versions are offered by the app itself.
-
-**Prebuilt app.** Download `JSON-Parser-macOS.zip`, unzip it and move it to Applications. The build isn't signed with an Apple certificate, so macOS blocks it on first launch — open it via right-click → Open, or run:
+Download `JSON-Parser-macOS.zip`, unzip it and move "JSON Parser" to Applications. The build isn't signed with an Apple certificate, so macOS will block the first launch. Open it via right-click → Open, or run in Terminal:
 
 ```bash
 xattr -dr com.apple.quarantine "/Applications/JSON Parser.app"
 ```
+
+The app offers new versions by itself.
+
+You can also build it from source on your Mac - then macOS won't block it. See [DEVELOPMENT.en.md](DEVELOPMENT.en.md#building-on-macos).
 
 ### Windows 10 / 11
 
@@ -112,13 +106,13 @@ chmod +x JSON-Parser-Linux-x86_64.AppImage
 sudo apt install ./JSON-Parser-Linux-amd64.deb
 ```
 
-**rpm** (Fedora, RHEL, openSUSE, …):
+**rpm** (Fedora):
 
 ```bash
 sudo dnf install ./JSON-Parser-Linux-x86_64.rpm
 ```
 
-deb and rpm need a system with WebKitGTK 4.1: Ubuntu 22.04, Debian 12, Fedora 37 or newer. For ARM64 pick the files with `aarch64` / `arm64` in the name.
+deb needs Ubuntu 22.04 or Debian 12 and newer, rpm needs Fedora 37 and newer. On other distributions (RHEL, Rocky, Alma, openSUSE, …) use the AppImage. For ARM64 pick the files with `aarch64` / `arm64` in the name.
 
 ### Where history is stored
 
@@ -147,46 +141,9 @@ Uninstalling the app keeps the history — delete it manually or with Clear all.
 
 Shortcuts work with any keyboard layout.
 
-## How it works
+## For developers
 
-The UI is a dependency-free web page. On macOS it lives in a native Swift + WKWebView window; on Windows and Linux in a [Tauri 2](https://tauri.app) shell using the system engine (WebView2 / WebKitGTK). Both shells talk to the page with the same protocol. The parser doesn't use `JSON.parse`: that's how it keeps numbers exactly as written, pinpoints errors and formats even broken text.
-
-```
-Resources/                 UI — shared by all systems
-  core.js                  core: lexer, validator, error-tolerant formatter, fixer, search, paths
-  i18n.js                  translations for 12 languages
-  history.js               history storage (via the shell; IndexedDB in a browser)
-  app.js, index.html, style.css
-Sources/JSONParser.swift   macOS shell: window, menus, clipboard, files, history, updates
-src-tauri/                 Windows and Linux shell on Tauri 2 (Rust)
-install.sh                 build and install on macOS
-tests/core.test.js         core unit tests
-tests/e2e_test.py          UI tests in Chrome (Playwright)
-```
-
-For debugging you can open the UI directly in a browser: `Resources/index.html`.
-
-## Tests
-
-```bash
-node --test tests/core.test.js
-pip install playwright && python3 tests/e2e_test.py
-```
-
-- **86 unit tests**: a catalog of 48 syntax errors checking message, line and column; a cross-check against `JSON.parse` on 20,000 randomly corrupted documents; Fix always produces valid JSON on 10,000 garbage inputs; paths, big numbers, completeness of all 12 dictionaries.
-- **155 UI checks** in Chrome: folding, levels, search, errors, fixing, history, languages, themes, updates, the bridges to the macOS and Windows/Linux shells.
-
-Both run in GitHub Actions on every push, which also builds the apps for all systems.
-
-## Releasing
-
-Create a release at [Releases → Draft a new release](https://github.com/hudich/JSON-Parser/releases/new) with a new tag (e.g. `v1.1.0`), or from a terminal:
-
-```bash
-git tag v1.1.0 && git push origin v1.1.0
-```
-
-GitHub Actions runs the tests, builds macOS, Windows (x64, x86, ARM64) and Linux (x86_64, ARM64 — AppImage, deb, rpm) versions with the version from the tag and attaches them to the release. Installed copies pick it up on the next update check.
+How the app is built, how to run the tests and how to cut a release - see [DEVELOPMENT.en.md](DEVELOPMENT.en.md).
 
 ## Roadmap
 
