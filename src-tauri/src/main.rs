@@ -1,28 +1,42 @@
 // JSON Parser — оболочка для Windows и Linux на Tauri 2.
 // Окно с системным веб-движком (WebView2 / WebKitGTK), в котором работает тот же
 // интерфейс, что и в macOS-версии (папка Resources). Здесь: мост JS ↔ Rust,
-// буфер обмена, открытие файлов, тема окна, история сессий на диске и проверка обновлений.
+// буфер обмена, открытие файлов, тема окна, меню, история сессий на диске и обновления.
 // Протокол сообщений совпадает с Swift-оболочкой (Sources/JSONParser.swift).
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
 use std::fs;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager, Theme, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::menu::{Menu, MenuBuilder, MenuEvent, SubmenuBuilder};
+use tauri::{AppHandle, Emitter, Manager, Theme, WebviewUrl, WebviewWindowBuilder, WindowEvent, Wry};
 use tauri_plugin_clipboard_manager::ClipboardExt;
-use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 use tauri_plugin_opener::OpenerExt;
 
 const REPO: &str = "hudich/JSON-Parser";
 
+/// Файл обновления из последнего релиза, который можно поставить из программы.
+#[derive(Clone)]
+struct UpdateAsset {
+    name: String,
+    url: String,
+    size: u64,
+    sha256: String,
+}
+
 #[derive(Default)]
 struct Shared {
-    ready: bool,          // страница загрузилась и прислала «ready»
-    pending: Vec<Value>,  // сообщения, отправленные до готовности страницы
+    ready: bool,                  // страница загрузилась и прислала «ready»
+    pending: Vec<Value>,          // сообщения, отправленные до готовности страницы
     quitting: bool,
+    update: Option<UpdateAsset>,  // найденное обновление
+    strings: serde_json::Map<String, Value>, // переведённые строки меню от страницы
 }
 
 struct AppState(Mutex<Shared>);
@@ -173,9 +187,63 @@ fn version_newer(a: &str, b: &str) -> bool {
     false
 }
 
-/// Проверяет последний релиз на GitHub. Обновление на Windows и Linux пока ставится
-/// со страницы релиза: страница показывает кнопку «Скачать» (install = "page").
+/// Имя файла в релизе, которым эта копия программы может обновиться сама.
+/// Windows: установщик своей архитектуры. Linux: только AppImage, и только если папку
+/// с ним можно перезаписать; deb и rpm обновляются через страницу релиза.
+#[cfg(windows)]
+fn self_update_asset() -> Option<String> {
+    let arch = if cfg!(target_arch = "x86_64") {
+        "x64"
+    } else if cfg!(target_arch = "aarch64") {
+        "arm64"
+    } else if cfg!(target_arch = "x86") {
+        "x86"
+    } else {
+        return None;
+    };
+    Some(format!("JSON-Parser-Windows-{arch}-setup.exe"))
+}
+
+#[cfg(target_os = "linux")]
+fn self_update_asset() -> Option<String> {
+    let appimage = PathBuf::from(std::env::var_os("APPIMAGE")?);
+    let dir = appimage.parent()?;
+    let probe = dir.join(".json-parser-write-test");
+    fs::write(&probe, b"").ok()?;
+    let _ = fs::remove_file(&probe);
+    let arch = if cfg!(target_arch = "x86_64") {
+        "x86_64"
+    } else if cfg!(target_arch = "aarch64") {
+        "aarch64"
+    } else {
+        return None;
+    };
+    Some(format!("JSON-Parser-Linux-{arch}.AppImage"))
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
+fn self_update_asset() -> Option<String> {
+    None
+}
+
+/// Ищет в релизе файл обновления с контрольной суммой SHA-256 (её публикует GitHub).
+fn find_asset(release: &Value) -> Option<UpdateAsset> {
+    let want = self_update_asset()?;
+    let a = release["assets"].as_array()?.iter().find(|a| a["name"].as_str() == Some(want.as_str()))?;
+    let sha256 = a["digest"].as_str()?.strip_prefix("sha256:")?.to_ascii_lowercase();
+    let url = a["browser_download_url"].as_str()?;
+    if sha256.len() != 64 || !url.starts_with(&format!("https://github.com/{REPO}/releases/download/")) {
+        return None;
+    }
+    Some(UpdateAsset { name: want, url: url.to_string(), size: a["size"].as_u64()?, sha256 })
+}
+
+/// Проверяет последний релиз на GitHub. Если копию можно обновить из программы,
+/// страница покажет «Обновить и перезапустить» (install = "auto"), иначе — «Скачать».
 fn check_updates(app: AppHandle, manual: bool) {
+    if manual {
+        send(&app, json!({ "type": "update", "state": "checking", "manual": true }));
+    }
     std::thread::spawn(move || {
         let current = app.package_info().version.to_string();
         let mut out = json!({ "type": "update", "current": current, "manual": manual });
@@ -191,11 +259,13 @@ fn check_updates(app: AppHandle, manual: bool) {
                     let version = j["tag_name"].as_str().unwrap_or("").trim_start_matches('v').to_string();
                     if !version.is_empty() && version_newer(&version, &current) {
                         let notes: String = j["body"].as_str().unwrap_or("").chars().take(4000).collect();
+                        let asset = find_asset(&j);
                         out["state"] = json!("available");
                         out["version"] = json!(version);
                         out["notes"] = json!(notes);
                         out["page"] = j["html_url"].clone();
-                        out["install"] = json!("page");
+                        out["install"] = json!(if asset.is_some() { "auto" } else { "page" });
+                        app.state::<AppState>().0.lock().unwrap().update = asset;
                     } else {
                         out["state"] = json!("latest");
                     }
@@ -213,6 +283,200 @@ fn check_updates(app: AppHandle, manual: bool) {
         }
         send(&app, out);
     });
+}
+
+/// Скачивает файл обновления и сверяет размер и SHA-256.
+fn download(asset: &UpdateAsset, dest: &Path) -> Result<(), String> {
+    let resp = ureq::get(&asset.url)
+        .set("User-Agent", "JSONParser-updater")
+        .timeout(Duration::from_secs(600))
+        .call()
+        .map_err(|_| "download".to_string())?;
+    let mut reader = resp.into_reader().take(asset.size + 1);
+    let mut file = fs::File::create(dest).map_err(|e| e.to_string())?;
+    let mut hasher = Sha256::new();
+    let mut buf = vec![0u8; 1 << 16];
+    let mut total: u64 = 0;
+    loop {
+        let n = reader.read(&mut buf).map_err(|_| "download".to_string())?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buf[..n]);
+        file.write_all(&buf[..n]).map_err(|e| e.to_string())?;
+        total += n as u64;
+    }
+    file.flush().map_err(|e| e.to_string())?;
+    drop(file);
+    let hex: String = hasher.finalize().iter().map(|b| format!("{b:02x}")).collect();
+    if total != asset.size || hex != asset.sha256 {
+        let _ = fs::remove_file(dest);
+        return Err("checksum".to_string());
+    }
+    Ok(())
+}
+
+/// Windows: запускает скачанный установщик в тихом режиме с прогрессом (/P),
+/// в режиме обновления (/UPDATE); после установки он сам запустит программу (/R).
+#[cfg(windows)]
+fn apply_update(asset: &UpdateAsset) -> Result<(), String> {
+    let dir = std::env::temp_dir().join("JSONParser-update");
+    let _ = fs::create_dir_all(&dir);
+    let setup = dir.join(&asset.name);
+    download(asset, &setup)?;
+    std::process::Command::new(&setup)
+        .args(["/P", "/UPDATE", "/R"])
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Linux (AppImage): кладёт новый файл рядом, атомарно заменяет старый и запускает новый.
+#[cfg(target_os = "linux")]
+fn apply_update(asset: &UpdateAsset) -> Result<(), String> {
+    use std::os::unix::fs::PermissionsExt;
+    let target = PathBuf::from(std::env::var_os("APPIMAGE").ok_or("noAppImage")?);
+    let dir = target.parent().ok_or("noAppImage")?;
+    let tmp = dir.join(".JSON-Parser-update.AppImage");
+    download(asset, &tmp)?;
+    fs::set_permissions(&tmp, fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())?;
+    fs::rename(&tmp, &target).map_err(|e| {
+        let _ = fs::remove_file(&tmp);
+        e.to_string()
+    })?;
+    std::process::Command::new(&target)
+        .env_remove("APPIMAGE")
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
+fn apply_update(_asset: &UpdateAsset) -> Result<(), String> {
+    Err("unsupported".to_string())
+}
+
+/// Ставит найденное обновление. Страница перед этим уже сохранила текущую сессию.
+fn install_update(app: AppHandle) {
+    let asset = app.state::<AppState>().0.lock().unwrap().update.clone();
+    let Some(asset) = asset else {
+        send(&app, json!({ "type": "update", "state": "error", "error": "noUpdate" }));
+        return;
+    };
+    send(&app, json!({ "type": "update", "state": "downloading" }));
+    std::thread::spawn(move || match apply_update(&asset) {
+        Ok(()) => {
+            send(&app, json!({ "type": "update", "state": "installing" }));
+            std::thread::sleep(Duration::from_millis(400));
+            app.exit(0);
+        }
+        Err(e) => send(&app, json!({ "type": "update", "state": "error", "error": e })),
+    });
+}
+
+// ---------------------------------------------------------------- Меню
+
+/// Переведённая строка меню (приходит от страницы) или английская по умолчанию.
+fn tr(app: &AppHandle, key: &str, fallback: &str) -> String {
+    let state = app.state::<AppState>();
+    let s = state.0.lock().unwrap();
+    s.strings.get(key).and_then(|v| v.as_str()).unwrap_or(fallback).to_string()
+}
+
+/// Подпись пункта с сочетанием клавиш. Сами клавиши обрабатывает страница, поэтому
+/// сочетание только показывается: на Windows — справа в пункте (через табуляцию).
+fn label(text: String, keys: &str) -> String {
+    if cfg!(windows) && !keys.is_empty() {
+        format!("{text}\t{keys}")
+    } else {
+        text
+    }
+}
+
+fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
+    let t = |k: &str, f: &str| tr(app, k, f);
+    let file = SubmenuBuilder::new(app, t("m.file", "File"))
+        .text("newSession", label(t("m.newSession", "New Session"), "Ctrl+N"))
+        .text("open", label(t("m.open", "Open…"), "Ctrl+O"))
+        .separator()
+        .text("historyFolder", t("m.openHistoryFolder", "Open History Folder"))
+        .separator()
+        .text("exit", t("m.exit", "Exit"))
+        .build()?;
+    let edit = SubmenuBuilder::new(app, t("m.edit", "Edit"))
+        .text("copyOutput", label(t("m.copyResult", "Copy Result"), "Ctrl+Shift+C"))
+        .text("repair", label(t("m.repair", "Fix JSON"), "Ctrl+Shift+R"))
+        .separator()
+        .text("focusSearch", label(t("m.find", "Find…"), "Ctrl+F"))
+        .build()?;
+    let view = SubmenuBuilder::new(app, t("m.view", "View"))
+        .text("toggleSidebar", label(t("m.history", "History"), "Ctrl+Shift+H"))
+        .separator()
+        .text("levelDown", label(t("m.levelDown", "Collapse One Level"), "Ctrl+["))
+        .text("levelUp", label(t("m.levelUp", "Expand One Level"), "Ctrl+]"))
+        .text("expandAll", label(t("m.expandAll", "Expand All"), "Ctrl+Shift+]"))
+        .text("collapseAll", label(t("m.collapseAll", "Collapse to First Level"), "Ctrl+Shift+["))
+        .build()?;
+    let help = SubmenuBuilder::new(app, t("m.help", "Help"))
+        .text("checkUpdates", t("m.checkUpdates", "Check for Updates…"))
+        .text("website", t("m.website", "Project Page on GitHub"))
+        .separator()
+        .text("about", t("m.about", "About JSON Parser"))
+        .build()?;
+    MenuBuilder::new(app).item(&file).item(&edit).item(&view).item(&help).build()
+}
+
+fn apply_menu(app: &AppHandle) {
+    if let (Some(w), Ok(menu)) = (app.get_webview_window("main"), build_menu(app)) {
+        let _ = w.set_menu(menu);
+    }
+}
+
+fn show_about(app: &AppHandle) {
+    let version = app.package_info().version.to_string();
+    let text = format!(
+        "JSON Parser {version}\n{}\n\n© 2026 Aleksey Hudič · MIT License\nhttps://github.com/{REPO}",
+        tr(app, "m.aboutText", "Local JSON viewer, formatter and fixer")
+    );
+    let mut dlg = app
+        .dialog()
+        .message(text)
+        .title(tr(app, "m.about", "About JSON Parser"))
+        .kind(MessageDialogKind::Info);
+    if let Some(w) = app.get_webview_window("main") {
+        dlg = dlg.parent(&w);
+    }
+    dlg.show(|_| {});
+}
+
+fn pick_file(app: &AppHandle) {
+    let handle = app.clone();
+    app.dialog().file().pick_file(move |picked| {
+        if let Some(p) = picked.and_then(|f| f.into_path().ok()) {
+            open_path(&handle, p);
+        }
+    });
+}
+
+fn on_menu(app: &AppHandle, event: MenuEvent) {
+    match event.id().as_ref() {
+        "open" => pick_file(app),
+        "historyFolder" => {
+            let dir = hist_dir(app);
+            let _ = app.opener().open_path(dir.to_string_lossy().to_string(), None::<&str>);
+        }
+        "exit" => {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.close(); // сработает CloseRequested: сначала сохраняется сессия
+            }
+        }
+        "checkUpdates" => check_updates(app.clone(), true),
+        "website" => {
+            let _ = app.opener().open_url(format!("https://github.com/{REPO}"), None::<&str>);
+        }
+        "about" => show_about(app),
+        id => send(app, json!({ "type": "call", "fn": id })),
+    }
 }
 
 // ---------------------------------------------------------------- Мост
@@ -239,13 +503,12 @@ fn native(app: AppHandle, msg: Value) {
             let text = app.clipboard().read_text().unwrap_or_default();
             send(&app, json!({ "type": "receive", "text": text, "source": "paste" }));
         }
-        "open" => {
-            let handle = app.clone();
-            app.dialog().file().pick_file(move |picked| {
-                if let Some(p) = picked.and_then(|f| f.into_path().ok()) {
-                    open_path(&handle, p);
-                }
-            });
+        "open" => pick_file(&app),
+        "menu" => {
+            if let Some(strings) = msg["strings"].as_object() {
+                app.state::<AppState>().0.lock().unwrap().strings = strings.clone();
+                apply_menu(&app);
+            }
         }
         "theme" => {
             if let Some(w) = app.get_webview_window("main") {
@@ -267,6 +530,7 @@ fn native(app: AppHandle, msg: Value) {
         }
         "update" => match msg["op"].as_str() {
             Some("check") => check_updates(app.clone(), msg["manual"].as_bool().unwrap_or(false)),
+            Some("install") => install_update(app.clone()),
             _ => {}
         },
         "openURL" => {
@@ -277,7 +541,7 @@ fn native(app: AppHandle, msg: Value) {
             }
         }
         "quitReady" => app.exit(0),
-        _ => {} // «menu» и прочее — только для macOS
+        _ => {}
     }
 }
 
@@ -302,6 +566,7 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .manage(AppState(Mutex::new(Shared::default())))
         .invoke_handler(tauri::generate_handler![native])
+        .on_menu_event(on_menu)
         .setup(|app| {
             // язык системы и версия — странице до загрузки скриптов
             let lang = sys_locale::get_locale().unwrap_or_else(|| "en".to_string());
@@ -321,6 +586,8 @@ fn main() {
                 .disable_drag_drop_handler() // перетаскивание файлов обрабатывает страница
                 .icon(icon)?
                 .build()?;
+            // меню на английском до первой отрисовки; страница сразу пришлёт перевод
+            apply_menu(app.handle());
 
             // файл, переданный при запуске («Открыть с помощью» или из командной строки)
             if let Some(arg) = std::env::args().skip(1).find(|a| !a.starts_with('-')) {

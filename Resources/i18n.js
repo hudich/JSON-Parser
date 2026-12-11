@@ -173,7 +173,7 @@
     "search.next": "Next match",
     "search.path": "⏎ jump to path",
     "search.prettyOnly": "in Pretty mode",
-    "m.find": "Find…"
+    "m.find": "Find…", "m.help": "Help", "m.exit": "Exit", "m.website": "Project Page on GitHub", "m.openHistoryFolder": "Open History Folder", "m.aboutText": "Local JSON viewer, formatter and fixer"
   };
 
   // ===================================================================== Русский
@@ -336,7 +336,7 @@
     "search.next": "Следующее совпадение",
     "search.path": "⏎ — к пути",
     "search.prettyOnly": "в режиме «Форматировать»",
-    "m.find": "Найти…"
+    "m.find": "Найти…", "m.help": "Справка", "m.exit": "Выход", "m.website": "Страница проекта на GitHub", "m.openHistoryFolder": "Открыть папку истории", "m.aboutText": "Локальный просмотрщик, форматтер и «ремонтник» JSON"
   };
 
   // ===================================================================== Українська
@@ -471,7 +471,7 @@
     "search.next": "Наступний збіг",
     "search.path": "⏎ — до шляху",
     "search.prettyOnly": "у режимі «Форматувати»",
-    "m.find": "Знайти…"
+    "m.find": "Знайти…", "m.help": "Довідка", "m.exit": "Вихід", "m.website": "Сторінка проєкту на GitHub", "m.openHistoryFolder": "Відкрити теку історії", "m.aboutText": "Локальний переглядач, форматер і «ремонтник» JSON"
   };
 
   // ===================================================================== 中文（简体）
@@ -593,7 +593,7 @@
     "search.next": "下一个匹配",
     "search.path": "⏎ 跳转到路径",
     "search.prettyOnly": "仅限“格式化”模式",
-    "m.find": "查找…"
+    "m.find": "查找…", "m.help": "帮助", "m.exit": "退出", "m.website": "GitHub 项目主页", "m.openHistoryFolder": "打开历史文件夹", "m.aboutText": "本地 JSON 查看、格式化与修复工具"
   };
 
   // ===================================================================== 日本語
@@ -715,7 +715,7 @@
     "search.next": "次の一致",
     "search.path": "⏎ でパスへ移動",
     "search.prettyOnly": "「整形」モードのみ",
-    "m.find": "検索…"
+    "m.find": "検索…", "m.help": "ヘルプ", "m.exit": "終了", "m.website": "GitHub のプロジェクトページ", "m.openHistoryFolder": "履歴フォルダを開く", "m.aboutText": "ローカルで動く JSON ビューア・整形・修復ツール"
   };
 
   // ===================================================================== 한국어
@@ -837,7 +837,7 @@
     "search.next": "다음 일치",
     "search.path": "⏎ 경로로 이동",
     "search.prettyOnly": "'정렬' 모드에서만",
-    "m.find": "찾기…"
+    "m.find": "찾기…", "m.help": "도움말", "m.exit": "끝내기", "m.website": "GitHub 프로젝트 페이지", "m.openHistoryFolder": "기록 폴더 열기", "m.aboutText": "로컬 JSON 뷰어, 포매터 및 복구 도구"
   };
 
   // ===================================================================== Deutsch
@@ -960,7 +960,7 @@
     "search.next": "Nächster Treffer",
     "search.path": "⏎ zum Pfad",
     "search.prettyOnly": "im Modus „Formatiert“",
-    "m.find": "Suchen…"
+    "m.find": "Suchen…", "m.help": "Hilfe", "m.exit": "Beenden", "m.website": "Projektseite auf GitHub", "m.openHistoryFolder": "Verlaufsordner öffnen", "m.aboutText": "Lokaler JSON-Viewer, -Formatierer und -Reparierer"
   };
 
   // ===================================================================== Français
@@ -1083,7 +1083,7 @@
     "search.next": "Occurrence suivante",
     "search.path": "⏎ aller au chemin",
     "search.prettyOnly": "en mode « Formaté »",
-    "m.find": "Rechercher…"
+    "m.find": "Rechercher…", "m.help": "Aide", "m.exit": "Quitter", "m.website": "Page du projet sur GitHub", "m.openHistoryFolder": "Ouvrir le dossier de l’historique", "m.aboutText": "Visionneuse, formateur et réparateur JSON local"
   };
 
   // ===================================================================== Español
@@ -1206,7 +1206,7 @@
     "search.next": "Coincidencia siguiente",
     "search.path": "⏎ ir a la ruta",
     "search.prettyOnly": "en modo «Formateado»",
-    "m.find": "Buscar…"
+    "m.find": "Buscar…", "m.help": "Ayuda", "m.exit": "Salir", "m.website": "Página del proyecto en GitHub", "m.openHistoryFolder": "Abrir la carpeta del historial", "m.aboutText": "Visor, formateador y reparador de JSON local"
   };
 
   // ===================================================================== Português
@@ -1329,7 +1329,7 @@
     "search.next": "Próxima ocorrência",
     "search.path": "⏎ ir para o caminho",
     "search.prettyOnly": "no modo “Formatado”",
-    "m.find": "Localizar…"
+    "m.find": "Localizar…", "m.help": "Ajuda", "m.exit": "Sair", "m.website": "Página do projeto no GitHub", "m.openHistoryFolder": "Abrir a pasta do histórico", "m.aboutText": "Visualizador, formatador e reparador de JSON local"
   };
 
   // ===================================================================== Italiano
@@ -1452,7 +1452,7 @@
     "search.next": "Corrispondenza successiva",
     "search.path": "⏎ vai al percorso",
     "search.prettyOnly": "in modalità «Formattato»",
-    "m.find": "Trova…"
+    "m.find": "Trova…", "m.help": "Aiuto", "m.exit": "Esci", "m.website": "Pagina del progetto su GitHub", "m.openHistoryFolder": "Apri la cartella della cronologia", "m.aboutText": "Visualizzatore, formattatore e riparatore JSON locale"
   };
 
   // ===================================================================== Türkçe
@@ -1575,7 +1575,7 @@
     "search.next": "Sonraki eşleşme",
     "search.path": "⏎ yola git",
     "search.prettyOnly": "\"Biçimli\" modunda",
-    "m.find": "Bul…"
+    "m.find": "Bul…", "m.help": "Yardım", "m.exit": "Çıkış", "m.website": "GitHub’daki proje sayfası", "m.openHistoryFolder": "Geçmiş klasörünü aç", "m.aboutText": "Yerel JSON görüntüleyici, biçimlendirici ve onarıcı"
   };
 
   // =====================================================================
