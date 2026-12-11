@@ -281,7 +281,21 @@ fn native(app: AppHandle, msg: Value) {
     }
 }
 
+/// Идентификатор приложения для панели задач Windows. Совпадает с тем, что установщик
+/// записывает в ярлыки, — тогда окно связано с ярлыком из «Пуска» (иконка, закрепление).
+#[cfg(windows)]
+fn set_app_user_model_id() {
+    use windows_sys::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
+    let id: Vec<u16> = "io.github.hudich.jsonparser".encode_utf16().chain(std::iter::once(0)).collect();
+    unsafe {
+        SetCurrentProcessExplicitAppUserModelID(id.as_ptr());
+    }
+}
+
 fn main() {
+    #[cfg(windows)]
+    set_app_user_model_id();
+
     tauri::Builder::default()
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
@@ -297,12 +311,15 @@ fn main() {
                 serde_json::to_string(&lang)?,
                 serde_json::to_string(&version)?
             );
+            // иконка окна (панель задач, Alt+Tab) — явно, окно создаётся из кода
+            let icon = tauri::image::Image::from_bytes(include_bytes!("../icons/128x128@2x.png"))?;
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("JSON Parser")
                 .inner_size(1320.0, 820.0)
                 .min_inner_size(900.0, 520.0)
                 .initialization_script(&init)
                 .disable_drag_drop_handler() // перетаскивание файлов обрабатывает страница
+                .icon(icon)?
                 .build()?;
 
             // файл, переданный при запуске («Открыть с помощью» или из командной строки)
