@@ -8,7 +8,7 @@
 (function (root) {
   'use strict';
 
-  function firstLine(text, max) {
+  function firstLine(text, max, emptyLabel) {
     max = max || 140;
     var i = 0, n = text.length;
     if (text.charCodeAt(0) === 0xFEFF) i = 1;
@@ -21,7 +21,7 @@
       if (nl < 0) break;
       i = nl + 1;
     }
-    return 'Пустая сессия';
+    return emptyLabel || '';
   }
 
   function utf8Len(s) {
@@ -134,16 +134,16 @@
     return memoryStore();
   }
 
-  /** Группа по дате для списка: Сегодня / Вчера / На этой неделе / Раньше */
+  /** Группа по дате: today / yesterday / week / month / earlier (подписи — в i18n.js, ключи g.*) */
   function dateGroup(ts, now) {
     now = now || Date.now();
     var d0 = new Date(now); d0.setHours(0, 0, 0, 0);
     var day = 86400000;
-    if (ts >= d0.getTime()) return 'Сегодня';
-    if (ts >= d0.getTime() - day) return 'Вчера';
-    if (ts >= d0.getTime() - 6 * day) return 'На этой неделе';
-    if (ts >= d0.getTime() - 29 * day) return 'В этом месяце';
-    return 'Раньше';
+    if (ts >= d0.getTime()) return 'today';
+    if (ts >= d0.getTime() - day) return 'yesterday';
+    if (ts >= d0.getTime() - 6 * day) return 'week';
+    if (ts >= d0.getTime() - 29 * day) return 'month';
+    return 'earlier';
   }
 
   var api = { createStore: createStore, firstLine: firstLine, utf8Len: utf8Len, newId: newId, dateGroup: dateGroup, memoryStore: memoryStore };

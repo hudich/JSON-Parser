@@ -42,8 +42,7 @@ fi
 
 cp Info.plist "$APP/Contents/Info.plist"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
-cp Resources/index.html Resources/style.css Resources/core.js Resources/history.js Resources/app.js \
-   Resources/AppIcon.icns "$APP/Contents/Resources/"
+cp Resources/*.html Resources/*.css Resources/*.js Resources/AppIcon.icns "$APP/Contents/Resources/"
 
 # Файлы из скачанного архива помечены карантином — снимаем его со своей сборки
 xattr -cr "$APP" 2>/dev/null || true

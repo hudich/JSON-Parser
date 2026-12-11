@@ -4,6 +4,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const C = require(path.join(__dirname, '..', 'Resources', 'core.js'));
+const I = require(path.join(__dirname, '..', 'Resources', 'i18n.js'));
+I.setLang('ru');
+C.setTranslator(I.t);
 
 const fmt = (s, unit = '  ', opts) => C.treeToText(C.buildTree(C.analyze(s, opts)), unit);
 const err = (s, opts) => C.analyze(s, opts).error;
@@ -385,4 +388,71 @@ test('документ ~5 МБ обрабатывается за разумно�
   assert.ok(html.length > s.length);
   console.log(`    ${(s.length / 1048576).toFixed(1)} МБ, ${tree.blocks.length} блоков: ${ms} мс`);
   assert.ok(ms < 8000, 'слишком медленно: ' + ms + ' мс');
+});
+
+// ---------------------------------------------------------------------------
+// 10. Переводы
+// ---------------------------------------------------------------------------
+test('во всех языках есть все ключи, плейсхолдеры совпадают', () => {
+  const en = I.dict.en;
+  const ph = (v) => {
+    const s = typeof v === 'object' ? Object.values(v).join(' ') : v;
+    return [...new Set((s.match(/\{(\w+)\}/g) || []).filter((x) => /^\{[a-zA-Z]+\}$/.test(x)))].sort().join(',');
+  };
+  assert.equal(I.LANGS.length, 12);
+  for (const [code] of I.LANGS) {
+    const d = I.dict[code];
+    assert.ok(d, 'нет словаря ' + code);
+    for (const key of Object.keys(en)) {
+      assert.ok(d[key] != null, `${code}: нет ключа ${key}`);
+      if (typeof en[key] === 'object') assert.ok(d[key].other, `${code}: у ${key} нет формы other`);
+      // в шаблонах из JSON-примеров ({"name":…}) фигурные скобки не плейсхолдеры — сравниваем только {word}
+      if (key !== 'left.placeholder') assert.equal(ph(d[key]), ph(en[key]), `${code}: плейсхолдеры ${key}`);
+    }
+    for (const key of Object.keys(d)) assert.ok(en[key] != null, `${code}: лишний ключ ${key}`);
+  }
+});
+
+test('каждое сообщение ядра переведено (нет «сырых» ключей)', () => {
+  const bad = ['{"a":1,}', '[1 2]', "{'a':1}", '{"a"', '[01]', '{"x":tru}', '// c\n{}', '[1:2]', '{}}', '"\\q"', '[\u00A0]'];
+  for (const [code] of I.LANGS) {
+    I.setLang(code);
+    for (const s of bad) {
+      const m = C.analyze(s).error.message;
+      assert.ok(!/^e\.[a-zA-Z]+$/.test(m) && !/\{\w+\}/.test(m), `${code}: ${s} → ${m}`);
+    }
+    const r = C.repair("{a:1,}");
+    assert.ok(r.changes.every((c) => !/^r\./.test(c.msg)), code);
+  }
+  I.setLang('ru');
+});
+
+test('формы множественного числа', () => {
+  I.setLang('ru');
+  assert.equal(I.t('n.keys', { n: 1 }), '1 ключ');
+  assert.equal(I.t('n.keys', { n: 3 }), '3 ключа');
+  assert.equal(I.t('n.keys', { n: 25 }), '25 ключей');
+  I.setLang('uk');
+  assert.equal(I.t('n.items', { n: 22 }), '22 елементи');
+  I.setLang('en');
+  assert.equal(I.t('n.keys', { n: 1 }), '1 key');
+  assert.equal(I.t('n.keys', { n: 2 }), '2 keys');
+  assert.equal(C.analyze('[1 2]').error.message, 'Missing comma between array elements');
+  I.setLang('ja');
+  assert.equal(I.t('n.items', { n: 5 }), '5 個の要素');
+  I.setLang('ru');
+});
+
+test('автоопределение языка', () => {
+  assert.equal(I.detect('de'), 'de');
+  const setNav = (v) => Object.defineProperty(globalThis, 'navigator', { value: v, configurable: true, writable: true });
+  const saved = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  setNav({ languages: ['pt-BR', 'en-US'] });
+  assert.equal(I.detect('auto'), 'pt');
+  setNav({ languages: ['sw-KE'] });
+  assert.equal(I.detect('auto'), 'en');
+  globalThis.__nativeLang = 'zh-Hans-CN';
+  assert.equal(I.detect('auto'), 'zh');
+  delete globalThis.__nativeLang;
+  if (saved) Object.defineProperty(globalThis, 'navigator', saved); else delete globalThis.navigator;
 });

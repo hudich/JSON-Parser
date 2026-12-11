@@ -3,6 +3,9 @@
   'use strict';
 
   var C = window.JSONCore;
+  var I = window.JSONI18n;
+  var t = I.t;
+  C.setTranslator(I.t);
   function $(id) { return document.getElementById(id); }
 
   var input = $('input'), backdrop = $('backdrop'), output = $('output');
@@ -40,6 +43,8 @@
       if (cb) { delete pending[msg.reqId]; cb(msg.result); }
     } else if (msg.type === 'receive') {
       window.nativeReceive(msg.text, msg.source, msg.name);
+    } else if (msg.type === 'update') {
+      handleUpdate(msg);
     } else if (msg.type === 'call' && window.app && typeof window.app[msg.fn] === 'function') {
       window.app[msg.fn](msg.arg);
     }
@@ -49,20 +54,12 @@
   }
 
   var isMac = /Mac/.test(navigator.platform || navigator.userAgent);
-  if (!isMac) {
-    // Подсказки с ⌘ → Ctrl на Windows
-    var titled = document.querySelectorAll('[title]');
-    for (var ti = 0; ti < titled.length; ti++) {
-      titled[ti].title = titled[ti].title.replace(/⌘[^\s/)]*\s*\/\s*/g, '').replace(/⌘⇧/g, 'Ctrl+Shift+').replace(/⌘/g, 'Ctrl+');
-    }
-    input.placeholder = input.placeholder.replace('⌘V / Ctrl+V', 'Ctrl+V');
-  }
 
   var SYNC_LIMIT = 300000;   // до этого размера пересчёт на каждое нажатие
   var AUTO_FOLD_LINES = 20000; // больше строк — открывать свёрнутым
 
   // ---------- Настройки ----------
-  var prefs = { indent: '2', mode: 'pretty', wrap: false, split: 0.42, lenient: false, keyCase: 'none', theme: 'auto', sidebar: true };
+  var prefs = { indent: '2', mode: 'pretty', wrap: false, split: 0.42, lenient: false, keyCase: 'none', theme: 'auto', sidebar: true, lang: 'auto', lastUpdCheck: 0 };
   try {
     var saved = JSON.parse(localStorage.getItem('jsonparser.prefs') || '{}');
     for (var k in saved) if (Object.prototype.hasOwnProperty.call(prefs, k)) prefs[k] = saved[k];
@@ -89,16 +86,22 @@
     return n;
   }
   function fmtSize(b) {
-    if (b < 1024) return b + ' Б';
-    if (b < 1048576) return (b / 1024).toFixed(1).replace('.', ',') + ' КБ';
-    return (b / 1048576).toFixed(1).replace('.', ',') + ' МБ';
+    if (b < 1024) return b + ' ' + t('u.b');
+    if (b < 1048576) return fmt1(b / 1024) + ' ' + t('u.kb');
+    return fmt1(b / 1048576) + ' ' + t('u.mb');
   }
-  function fmtNum(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
+  function fmtNum(n) {
+    try { return new Intl.NumberFormat(I.getLang()).format(n); } catch (e) { return String(n); }
+  }
+  function fmt1(x) {
+    try { return new Intl.NumberFormat(I.getLang(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(x); } catch (e) { return x.toFixed(1); }
+  }
 
-  var EMPTY_HTML =
-    '<div class="empty"><div class="big">{ }</div>' +
-    '<div>Вставьте JSON слева — ' + (isMac ? '<kbd>⌘</kbd> <kbd>V</kbd>' : '<kbd>Ctrl</kbd> <kbd>V</kbd>') + '</div>' +
-    '<div>или перетащите файл .json в окно</div></div>';
+  function emptyHTML() {
+    return '<div class="empty"><div class="big">{ }</div>' +
+      '<div>' + esc(t('empty.paste', { keys: '\u0001' })).replace('\u0001', isMac ? '<kbd>⌘</kbd> <kbd>V</kbd>' : '<kbd>Ctrl</kbd> <kbd>V</kbd>') + '</div>' +
+      '<div>' + esc(t('empty.drop')) + '</div></div>';
+  }
 
   // ---------- Анализ и отрисовка ----------
   function render(opts) {
@@ -110,7 +113,7 @@
     renderBackdrop(a);
 
     var lines = text ? text.split('\n').length : 0;
-    inMeta.textContent = text ? fmtNum(text.length) + ' симв. · ' + fmtNum(lines) + ' стр.' : '';
+    inMeta.textContent = text ? t('meta.in', { c: fmtNum(text.length), l: fmtNum(lines) }) : '';
     btnRepair.classList.toggle('warn', !!a.error);
 
     state.tree = null;
@@ -121,7 +124,7 @@
       var L = C.autoLevel(state.tree, AUTO_FOLD_LINES);
       if (L != null) {
         collapseToLevel(L);
-        toast('Большой документ (' + fmtNum(state.tree.lineCount) + ' строк) — свёрнут до уровня ' + L);
+        toast(t('toast.bigDoc', { n: fmtNum(state.tree.lineCount), L: L }));
       }
     }
     renderOutput();
@@ -135,7 +138,7 @@
     var a = state.analysis;
     var keepTop = output.scrollTop, keepLeft = output.scrollLeft;
     if (!a || a.empty) {
-      output.innerHTML = EMPTY_HTML;
+      output.innerHTML = emptyHTML();
       outMeta.textContent = '';
       updateFoldUI();
       return;
@@ -146,14 +149,14 @@
         output.innerHTML = '<div class="lines">' + r.html + '</div>';
         var digits = String(r.lines).length;
         output.style.setProperty('--gw', 'calc(' + (digits * 0.9 + 0.6).toFixed(1) + 'ch + 26px)');
-        outMeta.textContent = fmtNum(r.lines) + ' стр.';
+        outMeta.textContent = t('meta.lines', { n: fmtNum(r.lines) });
       } catch (e) {
         state.tree = null;
       }
     }
     if (!state.tree) {
       output.innerHTML = '<div class="compact">' + C.renderCompactHTML(a, { keyCase: prefs.keyCase }) + '</div>';
-      outMeta.textContent = 'в одну строку';
+      outMeta.textContent = t('meta.oneLine');
     }
     output.scrollTop = keepTop;
     output.scrollLeft = keepLeft;
@@ -166,12 +169,12 @@
       if (backdrop.firstChild) backdrop.textContent = '';
       return;
     }
-    var t = a.text, e = a.error, html;
+    var src = a.text, e = a.error, html;
     if (e.eof) {
-      html = esc(t.slice(0, e.start)) + '<mark class="eof"></mark>' + esc(t.slice(e.start));
+      html = esc(src.slice(0, e.start)) + '<mark class="eof"></mark>' + esc(src.slice(e.start));
     } else {
       var end = Math.max(e.end, e.start + 1);
-      html = esc(t.slice(0, e.start)) + '<mark>' + esc(t.slice(e.start, end)) + '</mark>' + esc(t.slice(end));
+      html = esc(src.slice(0, e.start)) + '<mark>' + esc(src.slice(e.start, end)) + '</mark>' + esc(src.slice(end));
     }
     backdrop.innerHTML = html + '\n​';
     backdrop.scrollTop = input.scrollTop;
@@ -184,35 +187,35 @@
       var items = 0;
       if (tree) for (var j = 0; j < tree.items.length; j++) if (tree.items[j].block) { items = tree.items[j].block.items || 0; break; }
       return first.type === '{'
-        ? 'Объект · ' + items + ' ' + C.plural(items, 'ключ', 'ключа', 'ключей')
-        : 'Массив · ' + items + ' ' + C.plural(items, 'элемент', 'элемента', 'элементов');
+        ? t('st.object', { n: items })
+        : t('st.array', { n: items });
     }
-    return 'Значение';
+    return t('st.value');
   }
 
   function setStatus(a, tree) {
     if (a.empty) {
       stMsg.className = 'st-msg';
-      stMsg.innerHTML = '<span class="dot"></span><span class="txt">Ожидаю JSON</span>';
+      stMsg.innerHTML = '<span class="dot"></span><span class="txt">' + esc(t('st.waiting')) + '</span>';
       stInfo.textContent = '';
       return;
     }
     var info = [];
     if (a.valid) {
       info.push(rootSummary(a, tree));
-      if (tree) info.push('глубина ' + tree.maxDepth);
-      if (tree && tree.bigCount) info.push(tree.bigCount + ' ' + C.plural(tree.bigCount, 'большое число', 'больших числа', 'больших чисел') + ' (сохранены точно)');
+      if (tree) info.push(t('st.depth', { n: tree.maxDepth }));
+      if (tree && tree.bigCount) info.push(t('st.big', { n: tree.bigCount }));
     }
     info.push(fmtSize(utf8Len(a.text)));
     stInfo.textContent = info.join(' · ');
     if (a.valid) {
       stMsg.className = 'st-msg ok';
-      stMsg.innerHTML = '<span class="dot"></span><span class="txt">' + (a.lenient ? 'JSONC корректен' : 'JSON корректен') + '</span>';
+      stMsg.innerHTML = '<span class="dot"></span><span class="txt">' + esc(t(a.lenient ? 'st.validJsonc' : 'st.validJson')) + '</span>';
     } else {
       var e = a.error;
       stMsg.className = 'st-msg bad';
-      stMsg.innerHTML = '<span class="dot"></span><span class="txt" id="errText">Строка ' + e.line + ', столбец ' + e.col + ': ' +
-        esc(e.message) + '</span><a id="goErr" title="Выделить место ошибки">Показать</a>';
+      stMsg.innerHTML = '<span class="dot"></span><span class="txt" id="errText">' + esc(t('st.errorAt', { line: e.line, col: e.col, msg: e.message })) +
+        '</span><a id="goErr" title="' + esc(t('st.showTitle')) + '">' + esc(t('st.show')) + '</a>';
     }
   }
 
@@ -222,10 +225,10 @@
   function updateFoldUI() {
     var on = !!state.tree && state.tree.maxDepth > 0;
     foldGrp.classList.toggle('off', !on);
-    if (!on) { lvlLabel.textContent = 'Уровень —'; return; }
+    if (!on) { lvlLabel.textContent = t('lvl.none'); return; }
     var m = maxDepth();
     if (state.level != null && state.level > m) state.level = null;
-    lvlLabel.textContent = 'Уровень ' + (state.level == null ? m : state.level) + ' из ' + m;
+    lvlLabel.textContent = t('lvl.of', { l: state.level == null ? m : state.level, m: m });
   }
 
   function collapseToLevel(L) {
@@ -279,11 +282,11 @@
   }
 
   output.addEventListener('click', function (e) {
-    var t = e.target.closest('.tg, .dots');
-    if (t) {
-      var blk = t.closest('.blk');
+    var tgl = e.target.closest('.tg, .dots');
+    if (tgl) {
+      var blk = tgl.closest('.blk');
       if (!blk || !state.tree) return;
-      var collapse = t.classList.contains('tg') ? !blk.classList.contains('c') : false;
+      var collapse = tgl.classList.contains('tg') ? !blk.classList.contains('c') : false;
       if (e.altKey) setSubtree(blk, collapse); else setBlock(blk, collapse);
       state.level = null;
       updateFoldUI();
@@ -314,10 +317,10 @@
   }
   stPath.addEventListener('click', function () {
     if (!state.curPath) return;
-    copyText(state.curPath).then(function () { toast('Путь скопирован: ' + state.curPath); });
+    copyText(state.curPath).then(function () { toast(t('toast.pathCopied', { p: state.curPath })); });
   });
   function goToPath(str) {
-    if (!state.tree) { toast('Переход по пути работает в режиме «Форматировать»'); return false; }
+    if (!state.tree) { toast(t('toast.pathNeedsPretty')); return false; }
     var found = C.findPath(state.tree, C.pathCandidates(str));
     if (!found) return false;
     var changed = false;
@@ -337,7 +340,7 @@
     if (e.key === 'Enter') {
       var ok = goToPath(pathInput.value);
       pathInput.classList.toggle('bad', !ok);
-      if (!ok) toast('Путь не найден: ' + pathInput.value);
+      if (!ok) toast(t('toast.pathNotFound', { p: pathInput.value }));
       e.preventDefault();
     } else if (e.key === 'Escape') {
       pathInput.value = '';
@@ -411,15 +414,15 @@
   // ---------- Исправление ----------
   function doRepair() {
     var src = input.value;
-    if (!src.trim()) { toast('Нечего исправлять'); return; }
+    if (!src.trim()) { toast(t('toast.nothingToFix')); return; }
     var r = C.repair(src);
-    if (!r.text) { toast('Не удалось найти в тексте JSON'); return; }
-    if (!r.changes.length && C.analyze(src).valid) { toast('Исправлять нечего — JSON корректен'); return; }
+    if (!r.text) { toast(t('toast.noJsonFound')); return; }
+    if (!r.changes.length && C.analyze(src).valid) { toast(t('toast.alreadyValid')); return; }
     var fixed = C.analyze(r.text);
     var pretty = C.treeToText(C.buildTree(fixed), unit());
     setText(pretty, { undoable: true });
     var list = r.changes.map(function (c) { return c.msg; }).join(', ');
-    toast('Исправлено: ' + (list || 'форматирование'), 4500);
+    toast(t('toast.fixed', { list: list || t('toast.fixedFormat') }), 4500);
   }
   btnRepair.addEventListener('click', doRepair);
 
@@ -433,17 +436,17 @@
     }
     return C.minify(a, { keyCase: prefs.keyCase });
   }
-  function copyText(t) {
-    if (bridge) { bridge({ action: 'copy', text: t }); return Promise.resolve(); }
+  function copyText(str) {
+    if (bridge) { bridge({ action: 'copy', text: str }); return Promise.resolve(); }
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      return navigator.clipboard.writeText(t).catch(function () { legacyCopy(t); });
+      return navigator.clipboard.writeText(str).catch(function () { legacyCopy(str); });
     }
-    legacyCopy(t);
+    legacyCopy(str);
     return Promise.resolve();
   }
-  function legacyCopy(t) {
+  function legacyCopy(str) {
     var ta = document.createElement('textarea');
-    ta.value = t;
+    ta.value = str;
     ta.style.position = 'fixed';
     ta.style.opacity = '0';
     document.body.appendChild(ta);
@@ -452,19 +455,19 @@
     document.body.removeChild(ta);
   }
   function copyOutput() {
-    var t = outputText();
-    if (!t) { toast('Нечего копировать'); return; }
-    copyText(t).then(function () {
-      toast(state.analysis.valid ? 'Результат скопирован' : 'Скопировано, но в JSON есть ошибка');
+    var out = outputText();
+    if (!out) { toast(t('toast.nothingToCopy')); return; }
+    copyText(out).then(function () {
+      toast(t(state.analysis.valid ? 'toast.copied' : 'toast.copiedWithError'));
     });
   }
   function pasteFromClipboard() {
     if (bridge) { bridge({ action: 'paste' }); return; }
     if (navigator.clipboard && navigator.clipboard.readText) {
-      navigator.clipboard.readText().then(function (t) { setText(t, { undoable: true, name: '', session: 'new' }); })
-        .catch(function () { toast('Нет доступа к буферу — вставьте сочетанием клавиш в поле слева'); });
+      navigator.clipboard.readText().then(function (str) { setText(str, { undoable: true, name: '', session: 'new' }); })
+        .catch(function () { toast(t('toast.noClipboard')); });
     } else {
-      toast('Вставьте сочетанием клавиш в поле слева');
+      toast(t('toast.pasteWithKeys'));
     }
   }
 
@@ -484,7 +487,7 @@
   function readFile(file) {
     var fr = new FileReader();
     fr.onload = function () { setText(String(fr.result), { name: file.name, session: 'new' }); };
-    fr.onerror = function () { toast('Не удалось прочитать файл'); };
+    fr.onerror = function () { toast(t('toast.readFail')); };
     fr.readAsText(file);
   }
   fileInput.addEventListener('change', function () {
@@ -547,8 +550,8 @@
     if (a.error) return 'err';
     var hasComment = false, first = null;
     for (var i = 0; i < a.tokens.length; i++) {
-      var t = a.tokens[i];
-      if (t.type === 'comment') hasComment = true; else if (!first) first = t;
+      var tok = a.tokens[i];
+      if (tok.type === 'comment') hasComment = true; else if (!first) first = tok;
     }
     if (hasComment) return 'jsonc';
     return first && first.type === '{' ? 'obj' : first && first.type === '[' ? 'arr' : 'val';
@@ -573,12 +576,12 @@
     if (!session.id || !text.trim() || text === session.savedText) return Promise.resolve();
     var a = state.analysis && state.analysis.text === text ? state.analysis : C.analyze(text, { lenient: prefs.lenient });
     var meta = {
-      id: session.id, title: H.firstLine(text), size: H.utf8Len(text), kind: sessionKind(a),
+      id: session.id, title: H.firstLine(text, 140, t('h.empty')), size: H.utf8Len(text), kind: sessionKind(a),
       name: session.name || '', created: session.created || Date.now(), updated: Date.now()
     };
     session.savedText = text;
     upsertItem(meta);
-    return Promise.resolve(store.save(meta, text)).catch(function () { toast('Не удалось сохранить сессию в историю'); });
+    return Promise.resolve(store.save(meta, text)).catch(function () { toast(t('toast.saveFail')); });
   }
   function upsertItem(meta) {
     for (var i = 0; i < histItems.length; i++) if (histItems[i].id === meta.id) { histItems.splice(i, 1); break; }
@@ -598,9 +601,9 @@
     var meta = null;
     for (var i = 0; i < histItems.length; i++) if (histItems[i].id === id) meta = histItems[i];
     if (!meta) return;
-    if (meta.size > 20 * 1048576) toast('Загружаю ' + fmtSize(meta.size) + '…', 1200);
+    if (meta.size > 20 * 1048576) toast(t('toast.loading', { size: fmtSize(meta.size) }), 1200);
     store.load(id).then(function (text) {
-      if (text == null) { toast('Сессия не найдена на диске'); removeSession(id); return; }
+      if (text == null) { toast(t('toast.sessionMissing')); removeSession(id); return; }
       session = { id: id, created: meta.created, name: meta.name || '', savedText: text };
       setText(text, { name: meta.name || '' });
       markActive();
@@ -618,7 +621,7 @@
     session.savedText = null;
     session.id = null;
     renderSidebar();
-    toast('История очищена');
+    toast(t('toast.historyCleared'));
   }
 
   function renderSidebar() {
@@ -627,27 +630,26 @@
     var total = 0;
     for (var i = 0; i < items.length; i++) total += items[i].size || 0;
     sbTotal.textContent = items.length
-      ? items.length + ' ' + C.plural(items.length, 'сессия', 'сессии', 'сессий') + ' · ' + fmtSize(total)
+      ? t('sb.count', { n: items.length }) + ' · ' + fmtSize(total)
       : '';
     sbClearAll.style.visibility = items.length ? 'visible' : 'hidden';
     if (q) items = items.filter(function (m) { return (m.title + ' ' + (m.name || '')).toLowerCase().indexOf(q) >= 0; });
     if (!items.length) {
-      sbList.innerHTML = '<div class="sb-empty">' + (q ? 'Ничего не найдено' :
-        'Здесь появятся ваши сессии.<br>Вставьте JSON — он сохранится автоматически.') + '</div>';
+      sbList.innerHTML = '<div class="sb-empty">' + (q ? esc(t('sb.noMatch')) : t('sb.empty')) + '</div>';
       return;
     }
     var html = '', group = null, now = Date.now();
     for (var j = 0; j < items.length; j++) {
       var m = items[j];
       var g = H.dateGroup(m.updated || 0, now);
-      if (g !== group) { html += '<div class="sb-group">' + g + '</div>'; group = g; }
+      if (g !== group) { html += '<div class="sb-group">' + esc(t('g.' + g)) + '</div>'; group = g; }
       var when = new Date(m.updated || 0);
-      var tip = m.title + (m.name ? '\nФайл: ' + m.name : '') + '\n' + when.toLocaleString('ru-RU') + ' · ' + fmtSize(m.size || 0);
+      var tip = m.title + (m.name ? '\n' + t('sb.file', { name: m.name }) : '') + '\n' + when.toLocaleString(I.getLang()) + ' · ' + fmtSize(m.size || 0);
       html += '<div class="hitem' + (m.id === session.id ? ' active' : '') + '" data-id="' + esc(m.id) + '" title="' + esc(tip).replace(/"/g, '&quot;') + '">' +
         '<span class="badge ' + (m.kind || 'val') + '">' + (KIND_LABEL[m.kind] || 'VAL') + '</span>' +
         '<span class="htitle">' + esc(m.name ? m.name : m.title) + '</span>' +
         '<span class="hsize' + ((m.size || 0) >= 10 * 1048576 ? ' heavy' : '') + '">' + fmtSize(m.size || 0) + '</span>' +
-        '<button class="hdel" title="Удалить из истории">×</button></div>';
+        '<button class="hdel" title="' + esc(t('sb.delete')) + '">×</button></div>';
     }
     sbList.innerHTML = html;
   }
@@ -658,21 +660,21 @@
   sbList.addEventListener('click', function (e) {
     var item = e.target.closest('.hitem');
     if (!item) return;
-    if (e.target.closest('.hdel')) { removeSession(item.dataset.id); toast('Удалено из истории'); return; }
+    if (e.target.closest('.hdel')) { removeSession(item.dataset.id); toast(t('toast.deleted')); return; }
     openSession(item.dataset.id);
   });
   sbSearch.addEventListener('input', renderSidebar);
   var clearArmed = null;
   sbClearAll.addEventListener('click', function () {
     if (!clearArmed) {
-      sbClearAll.textContent = 'Точно удалить всё?';
+      sbClearAll.textContent = t('sb.confirm');
       sbClearAll.classList.add('confirm');
-      clearArmed = setTimeout(function () { clearArmed = null; sbClearAll.textContent = 'Очистить всё'; sbClearAll.classList.remove('confirm'); }, 3000);
+      clearArmed = setTimeout(function () { clearArmed = null; sbClearAll.textContent = t('sb.clearAll'); sbClearAll.classList.remove('confirm'); }, 3000);
       return;
     }
     clearTimeout(clearArmed);
     clearArmed = null;
-    sbClearAll.textContent = 'Очистить всё';
+    sbClearAll.textContent = t('sb.clearAll');
     sbClearAll.classList.remove('confirm');
     clearHistory();
   });
@@ -695,19 +697,90 @@
     }).catch(function () { histItems = []; renderSidebar(); });
   }
 
+  // ---------- Обновления (через оболочку и релизы GitHub) ----------
+  var updBar = $('updBar'), updText = $('updText'), updInstall = $('updInstall'), updInfo = null;
+  function handleUpdate(m) {
+    switch (m.state) {
+      case 'checking': toast(t('upd.checking')); break;
+      case 'available':
+        updInfo = m;
+        updText.textContent = t('upd.available', { v: m.version });
+        $('updNotes').title = m.notes || '';
+        updInstall.disabled = false;
+        updBar.hidden = false;
+        break;
+      case 'latest': if (m.manual) toast(t('upd.latest', { v: m.current })); break;
+      case 'downloading': updText.textContent = t('upd.downloading'); updInstall.disabled = true; updBar.hidden = false; break;
+      case 'installing': updText.textContent = t('upd.installing'); break;
+      case 'error':
+        updInstall.disabled = false;
+        if (updInfo) updText.textContent = t('upd.available', { v: updInfo.version });
+        if (m.error === 'noWrite') toast(t('upd.noWrite', { dir: m.dir || '' }), 6000);
+        else if (m.error === 'offline') { if (m.manual) toast(t('upd.offline'), 4000); }
+        else toast(t('upd.failed', { msg: m.error }), 6000);
+        break;
+    }
+  }
+  updInstall.addEventListener('click', function () {
+    updInstall.disabled = true;
+    flushSave().then(function () { if (bridge) bridge({ action: 'update', op: 'install' }); });
+  });
+  $('updLater').addEventListener('click', function () { updBar.hidden = true; });
+  $('updNotes').addEventListener('click', function () {
+    if (updInfo && updInfo.page && bridge) bridge({ action: 'openURL', url: updInfo.page });
+  });
+  function autoCheckUpdates() {
+    if (!bridge) return;
+    var now = Date.now();
+    if (now - (prefs.lastUpdCheck || 0) < 20 * 3600 * 1000) return;
+    prefs.lastUpdCheck = now;
+    savePrefs();
+    setTimeout(function () { bridge({ action: 'update', op: 'check', manual: false }); }, 2500);
+  }
+
+  // ---------- Язык ----------
+  var langSel = $('langSel');
+  function scLabel(k) { return isMac ? '⌘' + k.replace('Shift+', '⇧') : 'Ctrl+' + k; }
+  function menuStrings() {
+    var out = {}, en = I.dict.en;
+    for (var key in en) if (/^(m|n|upd)\./.test(key)) out[key] = t(key, { app: 'JSON Parser', v: '{v}', msg: '{msg}', dir: '{dir}' });
+    return out;
+  }
+  function fillLangSelect() {
+    var html = '<option value="auto">' + esc(t('lang.auto')) + '</option>';
+    for (var i = 0; i < I.LANGS.length; i++) html += '<option value="' + I.LANGS[i][0] + '">' + esc(I.LANGS[i][1]) + '</option>';
+    langSel.innerHTML = html;
+    langSel.value = prefs.lang;
+  }
+  function applyLanguage(first) {
+    I.setLang(I.detect(prefs.lang));
+    document.documentElement.lang = I.getLang();
+    I.applyDOM(document, scLabel);
+    input.placeholder = t('left.placeholder', { paste: isMac ? '⌘V' : 'Ctrl+V' });
+    fillLangSelect();
+    if (updInfo && !updBar.hidden) updText.textContent = t('upd.available', { v: updInfo.version });
+    if (bridge) bridge({ action: 'menu', lang: I.getLang(), strings: menuStrings() });
+    if (!first) {
+      applyTheme(prefs.theme);
+      render();
+      renderSidebar();
+    }
+  }
+  langSel.addEventListener('change', function () { prefs.lang = langSel.value; savePrefs(); applyLanguage(false); });
+
   // ---------- Тема ----------
   var THEMES = ['auto', 'light', 'dark'];
-  var THEME_NAMES = { auto: 'как в системе', light: 'светлая', dark: 'тёмная' };
-  function applyTheme(t) {
-    prefs.theme = THEMES.indexOf(t) >= 0 ? t : 'auto';
+  function themeName(x) { return t('theme.' + x); }
+  function applyTheme(th) {
+    prefs.theme = THEMES.indexOf(th) >= 0 ? th : 'auto';
     document.documentElement.setAttribute('data-theme', prefs.theme);
-    themeBtn.title = 'Тема: ' + THEME_NAMES[prefs.theme] + ' (щёлкните, чтобы сменить)';
+    themeBtn.title = t('theme.title', { name: themeName(prefs.theme) });
     if (bridge) bridge({ action: 'theme', value: prefs.theme });
   }
   themeBtn.addEventListener('click', function () {
     applyTheme(THEMES[(THEMES.indexOf(prefs.theme) + 1) % THEMES.length]);
     savePrefs();
-    toast('Тема: ' + THEME_NAMES[prefs.theme]);
+    toast(t('theme.toast', { name: themeName(prefs.theme) }));
   });
 
   // ---------- Панель инструментов ----------
@@ -716,10 +789,10 @@
   $('btnClear').addEventListener('click', newSession);
   $('btnCopy').addEventListener('click', copyOutput);
   $('btnToInput').addEventListener('click', function () {
-    var t = outputText();
-    if (!t) return;
+    var out = outputText();
+    if (!out) return;
     var keep = new Set(state.collapsed), lvl = state.level;
-    setText(t, { undoable: true });
+    setText(out, { undoable: true });
     state.collapsed = keep;
     state.level = lvl;
     renderOutput();
@@ -817,6 +890,8 @@
     flush: flushSave,
     flushAndQuit: function () { flushSave().then(function () { if (bridge) bridge({ action: 'quitReady' }); }); },
     history: function () { return histItems.slice(); }, session: function () { return session; },
+    checkUpdates: function () { if (bridge) bridge({ action: 'update', op: 'check', manual: true }); },
+    setLanguage: function (code) { prefs.lang = code || 'auto'; savePrefs(); applyLanguage(false); },
     state: state, prefs: prefs
   };
 
@@ -826,10 +901,13 @@
   lenientChk.checked = !!prefs.lenient;
   keyCaseSel.value = prefs.keyCase;
   output.classList.toggle('wrap', !!prefs.wrap);
+  applyLanguage(true);
   applyTheme(prefs.theme);
   setSidebar(prefs.sidebar);
   setMode(prefs.mode);
   applySplit();
   loadHistory();
+  if (window.__nativeVersion) $('appVer').textContent = 'v' + window.__nativeVersion;
+  autoCheckUpdates();
   input.focus();
 })();

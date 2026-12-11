@@ -18,7 +18,10 @@
   var TYPO_QUOTES = '“”„«»‘’';
   var MAX_SAFE = typeof BigInt === 'function' ? BigInt('9007199254740991') : null;
 
-  function q(s) { return '«' + s + '»'; }
+  var translate = null;
+  /** Перевод сообщения по ключу (словарь — в i18n.js). Без словаря возвращает ключ. */
+  function T(key, p) { return translate ? translate(key, p) : key; }
+  function setTranslator(fn) { translate = fn; }
   function short(s, n) {
     n = n || 24;
     s = String(s).replace(/\s+/g, ' ');
@@ -69,11 +72,11 @@
   function lexString(text, s) {
     var n = text.length, j = s + 1, err = null;
     for (;;) {
-      if (j >= n) return invalid(s, j, 'Незакрытая строка: нет закрывающей кавычки "', s, j, 's');
+      if (j >= n) return invalid(s, j, T('e.unterminated'), s, j, 's');
       var ch = text.charCodeAt(j);
       if (ch === 34) { j++; break; }
       if (ch === 10 || ch === 13) {
-        return invalid(s, j, 'Незакрытая строка: перевод строки внутри строки недопустим (используйте \\n)', s, j, 's');
+        return invalid(s, j, T('e.unterminatedNl'), s, j, 's');
       }
       if (ch === 92) {
         var e = text[j + 1];
@@ -81,7 +84,7 @@
         if (e === 'u') {
           var m = /^[0-9a-fA-F]*/.exec(text.substr(j + 2, 4))[0].length;
           if (m < 4) {
-            if (!err) err = { msg: 'Неверная последовательность \\u: нужны 4 шестнадцатеричные цифры', s: j, e: j + 2 + m };
+            if (!err) err = { msg: T('e.badU'), s: j, e: j + 2 + m };
             j += 2 + m;
             continue;
           }
@@ -90,16 +93,16 @@
         }
         if (ESC[e]) { j += 2; continue; }
         if (e === '\n' || e === '\r') {
-          if (!err) err = { msg: 'Обратная косая черта перед переводом строки недопустима', s: j, e: j + 1 };
+          if (!err) err = { msg: T('e.bsNl'), s: j, e: j + 1 };
           j += 1;
           continue;
         }
-        if (!err) err = { msg: 'Недопустимая escape-последовательность \\' + e + ' (разрешены \\" \\\\ \\/ \\b \\f \\n \\r \\t \\uXXXX)', s: j, e: j + 2 };
+        if (!err) err = { msg: T('e.badEsc', { e: e }), s: j, e: j + 2 };
         j += 2;
         continue;
       }
       if (ch < 0x20) {
-        if (!err) err = { msg: ch === 9 ? 'Табуляция внутри строки недопустима — используйте \\t' : 'Управляющий символ внутри строки недопустим', s: j, e: j + 1 };
+        if (!err) err = { msg: T(ch === 9 ? 'e.tabInStr' : 'e.ctrlInStr'), s: j, e: j + 1 };
         j++;
         continue;
       }
@@ -119,13 +122,13 @@
     var fend = end + tail.length;
     var full = text.slice(s, fend);
     var msg;
-    if (/^-?0[xX]/.test(full)) msg = 'Шестнадцатеричные числа в JSON недопустимы';
-    else if (/^-?0[0-9]/.test(full)) msg = 'Ведущие нули в числах недопустимы';
-    else if (/^-?(Infinity|NaN)/.test(full)) msg = 'Infinity и NaN в JSON недопустимы';
-    else if (/^-$/.test(full)) msg = 'После «-» должно идти число';
-    else if (/^-?[0-9]+\.(?![0-9])/.test(full)) msg = 'После десятичной точки должны идти цифры';
-    else if (/^-?[0-9.]+[eE][+-]?$/.test(full)) msg = 'Неполная экспонента в числе';
-    else msg = 'Некорректное число ' + q(short(full));
+    if (/^-?0[xX]/.test(full)) msg = T('e.hexNum');
+    else if (/^-?0[0-9]/.test(full)) msg = T('e.leadZero');
+    else if (/^-?(Infinity|NaN)/.test(full)) msg = T('e.infNanNum');
+    else if (/^-$/.test(full)) msg = T('e.minusAlone');
+    else if (/^-?[0-9]+\.(?![0-9])/.test(full)) msg = T('e.dotEnd');
+    else if (/^-?[0-9.]+[eE][+-]?$/.test(full)) msg = T('e.expIncomplete');
+    else msg = T('e.badNum', { v: short(full) });
     return invalid(s, fend, msg, s, fend, 'n');
   }
 
@@ -157,9 +160,9 @@
       if (c === '.' || c === '+') {
         NUM_TAIL_RE.lastIndex = i + 1;
         end = i + 1 + NUM_TAIL_RE.exec(text)[0].length;
-        if (c === '+') toks.push(invalid(i, end, 'Знак «+» перед числом недопустим', i, end, 'n'));
-        else if (end > i + 1) toks.push(invalid(i, end, 'Число не может начинаться с точки — нужен 0 перед точкой', i, end, 'n'));
-        else toks.push(invalid(i, end, 'Недопустимый символ ' + q('.')));
+        if (c === '+') toks.push(invalid(i, end, T('e.plusNum'), i, end, 'n'));
+        else if (end > i + 1) toks.push(invalid(i, end, T('e.dotStart'), i, end, 'n'));
+        else toks.push(invalid(i, end, T('e.badChar', { c: '.' })));
         i = end;
         continue;
       }
@@ -168,7 +171,7 @@
         while (j < n && text[j] !== "'" && text[j] !== '\n' && text[j] !== '\r') j += text[j] === '\\' ? 2 : 1;
         if (j < n && text[j] === "'") j++;
         if (j > n) j = n;
-        toks.push(invalid(i, j, 'Строки и ключи должны быть в двойных кавычках "…", а не в одинарных', i, j, 's'));
+        toks.push(invalid(i, j, T('e.singleQuotes'), i, j, 's'));
         i = j;
         continue;
       }
@@ -176,7 +179,7 @@
         var k = i + 1;
         while (k < n && TYPO_QUOTES.indexOf(text[k]) < 0 && text[k] !== '\n' && text[k] !== '"') k++;
         if (k < n && TYPO_QUOTES.indexOf(text[k]) >= 0) k++;
-        toks.push(invalid(i, k, 'Типографские кавычки недопустимы — нужны прямые двойные "', i, i + 1, 's'));
+        toks.push(invalid(i, k, T('e.typoQuotes'), i, i + 1, 's'));
         i = k;
         continue;
       }
@@ -189,13 +192,13 @@
           toks.push({ type: 'literal', start: i, end: end });
         } else {
           var msg;
-          if (/^(True|TRUE|False|FALSE|Null|NULL|None|nil|Nil)$/.test(w)) msg = q(w) + ' не распознано: в JSON пишется true, false или null строчными буквами';
-          else if (/^(NaN|Infinity|undefined)$/.test(w)) msg = q(w) + ' в JSON недопустимо';
+          if (/^(True|TRUE|False|FALSE|Null|NULL|None|nil|Nil)$/.test(w)) msg = T('e.literalCase', { w: w });
+          else if (/^(NaN|Infinity|undefined)$/.test(w)) msg = T('e.notAllowed', { w: w });
           else {
             var guess = closeLiteral(w);
             msg = guess
-              ? 'Неизвестное значение ' + q(short(w)) + ' — возможно, имелось в виду ' + guess
-              : 'Неизвестное значение ' + q(short(w)) + ': строки и ключи нужно заключать в двойные кавычки';
+              ? T('e.unknownGuess', { w: short(w), g: guess })
+              : T('e.unknown', { w: short(w) });
           }
           var wt = invalid(i, end, msg);
           wt.word = true;
@@ -209,8 +212,8 @@
       var hexcp = 'U+' + cp.toString(16).toUpperCase().padStart(4, '0');
       var isSpace = /[\s​﻿]/.test(String.fromCodePoint(cp));
       var bad = invalid(i, i + len, isSpace
-        ? 'Недопустимый пробельный символ (' + hexcp + ') — в JSON разрешены только пробел, табуляция и переводы строк'
-        : 'Недопустимый символ ' + q(String.fromCodePoint(cp)) + ' (' + hexcp + ')');
+        ? T('e.badSpace', { cp: hexcp })
+        : T('e.badCharCp', { c: String.fromCodePoint(cp), cp: hexcp }));
       bad.junk = true;
       toks.push(bad);
       i += len;
@@ -230,9 +233,8 @@
     return { line: line, col: offset - last };
   }
 
-  function sym(t) { return t.type.length === 1 ? t.type : t.type === 'eof' ? 'конец текста' : 'значение'; }
+  function sym(t) { return t.type.length === 1 ? t.type : t.type === 'eof' ? T('sym.eof') : T('sym.value'); }
 
-  var COMMENT_MSG = 'Комментарии в строгом JSON недопустимы — включите режим JSONC или нажмите «Исправить»';
 
   function validate(text, allToks, lenient) {
     // toks — значимые токены; idx — их номера в общем списке
@@ -241,7 +243,7 @@
       var tk = allToks[a];
       if (tk.type === 'comment') {
         if (lenient) continue;
-        tk = { type: 'invalid', start: tk.start, end: tk.end, msg: COMMENT_MSG, errStart: tk.start, errEnd: tk.end };
+        tk = { type: 'invalid', start: tk.start, end: tk.end, msg: T('e.comment'), errStart: tk.start, errEnd: tk.end };
       }
       toks.push(tk);
       idx.push(a);
@@ -253,14 +255,13 @@
     function fail(pos, msg) { throw new Fail(pos, msg); }
     function lineOf(k) { return lineCol(text, toks[k].start).line; }
     function unclosed(kind, openIdx) {
-      return 'Неожиданный конец текста: не закрыт ' + (kind === '{' ? 'объект «{»' : 'массив «[»') +
-        ' (открыт в строке ' + lineOf(openIdx) + ')';
+      return T(kind === '{' ? 'e.unclosedObj' : 'e.unclosedArr', { line: lineOf(openIdx) });
     }
     function isValueStart(t) {
       return t.type === 'string' || t.type === 'number' || t.type === 'literal' || t.type === '{' || t.type === '[';
     }
     function enter() {
-      if (++depth > MAX_DEPTH) fail(i, 'Слишком глубокая вложенность — больше ' + MAX_DEPTH + ' уровней (защита от «JSON-бомб»)');
+      if (++depth > MAX_DEPTH) fail(i, T('e.tooDeep', { n: MAX_DEPTH }));
     }
 
     function value() {
@@ -270,8 +271,8 @@
         case '[': array(); return;
         case 'string': case 'number': case 'literal': i++; return;
         case 'invalid': fail(i, t.msg); return;
-        case 'eof': fail(i, 'Неожиданный конец текста: ожидалось значение'); return;
-        default: fail(i, 'Ожидалось значение, а встретилось ' + q(sym(t)));
+        case 'eof': fail(i, T('e.expectedValueEof')); return;
+        default: fail(i, T('e.expectedValueGot', { t: sym(t) }));
       }
     }
 
@@ -287,19 +288,19 @@
           if (t.type === 'eof') fail(i, unclosed('{', openIdx));
           if (t.type === '}' && at(i - 1).type === ',') {
             if (lenient) { i++; depth--; return; }
-            fail(i - 1, 'Лишняя запятая перед «}»');
+            fail(i - 1, T('e.objTrailingComma'));
           }
-          if (t.type === ',') fail(i, 'Лишняя запятая: пропущена пара «ключ: значение»');
-          if (t.type === ']') fail(i, 'Ожидался ключ или «}», а встретилась «]» — объект открыт в строке ' + lineOf(openIdx));
-          if (t.type === 'number' || t.type === 'literal') fail(i, 'Ключ должен быть строкой в двойных кавычках');
-          fail(i, 'Ожидался ключ в двойных кавычках, а встретилось ' + q(sym(t)));
+          if (t.type === ',') fail(i, T('e.objExtraComma'));
+          if (t.type === ']') fail(i, T('e.objWrongBracketKey', { line: lineOf(openIdx) }));
+          if (t.type === 'number' || t.type === 'literal') fail(i, T('e.keyNotString'));
+          fail(i, T('e.expectedKeyGot', { t: sym(t) }));
         }
         var keyTok = t;
         i++;
         t = at(i);
         if (t.type !== ':') {
-          if (t.type === 'eof') fail(i, 'Неожиданный конец текста: ожидалось «:»');
-          fail(i, 'Ожидалось «:» после ключа ' + q(short(text.slice(keyTok.start + 1, keyTok.end - 1))));
+          if (t.type === 'eof') fail(i, T('e.expectedColonEof'));
+          fail(i, T('e.expectedColon', { k: short(text.slice(keyTok.start + 1, keyTok.end - 1)) }));
         }
         i++;
         value();
@@ -308,9 +309,9 @@
         if (t.type === '}') { i++; depth--; return; }
         if (t.type === 'eof') fail(i, unclosed('{', openIdx));
         if (t.type === 'invalid') fail(i, t.msg);
-        if (t.type === ']') fail(i, 'Ожидалась «}», а встретилась «]» — объект открыт в строке ' + lineOf(openIdx));
-        if (isValueStart(t)) fail(i, 'Пропущена запятая между элементами объекта');
-        fail(i, 'Ожидалась «,» или «}»');
+        if (t.type === ']') fail(i, T('e.objWrongClose', { line: lineOf(openIdx) }));
+        if (isValueStart(t)) fail(i, T('e.missingCommaObj'));
+        fail(i, T('e.expectedCommaBrace'));
       }
     }
 
@@ -323,21 +324,21 @@
         var t = at(i);
         if (t.type === ']' && at(i - 1).type === ',') {
           if (lenient) { i++; depth--; return; }
-          fail(i - 1, 'Лишняя запятая перед «]»');
+          fail(i - 1, T('e.arrTrailingComma'));
         }
-        if (t.type === ',') fail(i, 'Пропущено значение перед «,»');
+        if (t.type === ',') fail(i, T('e.arrMissingValue'));
         if (t.type === 'eof') fail(i, unclosed('[', openIdx));
-        if (t.type === '}') fail(i, 'Ожидалось значение или «]», а встретилась «}» — массив открыт в строке ' + lineOf(openIdx));
+        if (t.type === '}') fail(i, T('e.arrWrongCloseStart', { line: lineOf(openIdx) }));
         value();
         var u = at(i);
         if (u.type === ',') { i++; continue; }
         if (u.type === ']') { i++; depth--; return; }
         if (u.type === 'eof') fail(i, unclosed('[', openIdx));
         if (u.type === 'invalid') fail(i, u.msg);
-        if (u.type === '}') fail(i, 'Ожидалась «]», а встретилась «}» — массив открыт в строке ' + lineOf(openIdx));
-        if (u.type === ':') fail(i, 'Двоеточие внутри массива недопустимо — возможно, нужен объект {…}');
-        if (isValueStart(u)) fail(i, 'Пропущена запятая между элементами массива');
-        fail(i, 'Ожидалась «,» или «]»');
+        if (u.type === '}') fail(i, T('e.arrWrongClose', { line: lineOf(openIdx) }));
+        if (u.type === ':') fail(i, T('e.colonInArray'));
+        if (isValueStart(u)) fail(i, T('e.missingCommaArr'));
+        fail(i, T('e.expectedCommaBracket'));
       }
     }
 
@@ -347,8 +348,8 @@
       if (i < toks.length) {
         var t = toks[i];
         if (t.type === 'invalid') fail(i, t.msg);
-        if (t.type === '}' || t.type === ']') fail(i, 'Лишняя закрывающая скобка ' + q(t.type));
-        fail(i, 'Лишние данные после конца JSON — возможно, пропущена запятая или скобка');
+        if (t.type === '}' || t.type === ']') fail(i, T('e.extraClose', { t: t.type }));
+        fail(i, T('e.trailingData'));
       }
       return null;
     } catch (e) {
@@ -365,7 +366,7 @@
         return { message: e.msg, tokIndex: tok ? idx[e.idx] : -1, eof: !tok, start: start, end: end, line: lc.line, col: lc.col };
       }
       if (e instanceof RangeError) {
-        return { message: 'Слишком глубокая вложенность — разобрать не удалось', tokIndex: -1, eof: true, start: 0, end: 0, line: 1, col: 1 };
+        return { message: T('e.tooDeepRec'), tokIndex: -1, eof: true, start: 0, end: 0, line: 1, col: 1 };
       }
       throw e;
     }
@@ -635,7 +636,7 @@
           var big = cls === 'n' && isBigNumber(raw);
           if (big) bigCount++;
           add(l4, big ? 'n big' : cls, raw, isErr,
-            big ? 'Большое число: сохранено точно, но JavaScript/double его округлит' : (t.type === 'invalid' ? t.msg : null));
+            big ? T('t.bigNumber') : (t.type === 'invalid' ? t.msg : null));
         }
       }
     }
@@ -768,7 +769,7 @@
     for (var i = 0; i < parts.length; i++) {
       var p = parts[i];
       if (p.cls === 'sp') { s += ' '; continue; }
-      if (p.cls === 'eofm') { s += '<span class="eofm err" title="Здесь текст оборвался"></span>'; continue; }
+      if (p.cls === 'eofm') { s += '<span class="eofm err" title="' + escAttr(T('t.eofHere')) + '"></span>'; continue; }
       s += '<span class="' + p.cls + (p.err ? ' err' : '') + '"' + (p.title ? ' title="' + escAttr(p.title) + '"' : '') + '>' + esc(p.text) + '</span>';
     }
     return s;
@@ -777,22 +778,23 @@
   function countLabel(b) {
     var n = b.items || 0;
     return b.type === '{'
-      ? n + ' ' + plural(n, 'ключ', 'ключа', 'ключей')
-      : n + ' ' + plural(n, 'элемент', 'элемента', 'элементов');
+      ? T('n.keys', { n: n })
+      : T('n.items', { n: n });
   }
 
   function renderHTML(tree, unit, collapsed, root) {
     var out = [];
+    var TOGGLE_TITLE = escAttr(T('t.toggle')), EXPAND_TITLE = escAttr(T('t.expand'));
     function lineDiv(line, kind, b) {
       var no = line.no;
       var cls = 'ln' + (kind ? ' ' + kind : '') + (line.err ? ' errln' : '');
       var s = '<div class="' + cls + '"' + (line.jpath ? ' data-path="' + escAttr(line.jpath) + '"' : '') +
         '><span class="g"><span class="no">' + no + '</span>' +
-        (kind === 'op' ? '<span class="tg" title="Свернуть / развернуть (⌥ — вместе с вложенными)"></span>' : '<span class="tg0"></span>') +
+        (kind === 'op' ? '<span class="tg" title="' + TOGGLE_TITLE + '"></span>' : '<span class="tg0"></span>') +
         '</span><span class="tx">' + esc(indentStr(unit, line.indent)) + partsHTML(line.parts);
       if (kind === 'op') {
         var closeTxt = b.close ? partsHTML(b.close.parts) : '';
-        s += '<span class="sum"><span class="dots" title="Развернуть">…</span>' + closeTxt + '<span class="cnt">' + countLabel(b) + '</span></span>';
+        s += '<span class="sum"><span class="dots" title="' + EXPAND_TITLE + '">…</span>' + closeTxt + '<span class="cnt">' + countLabel(b) + '</span></span>';
       }
       return s + '</span></div>';
     }
@@ -941,31 +943,30 @@
     // ```json … ``` из ответов нейросетей
     var fence = /```[a-zA-Z0-9_-]*[ \t]*\r?\n([\s\S]*?)(?:\r?\n)?```/.exec(text) ||
       /```[a-zA-Z0-9_-]*[ \t]*\r?\n([\s\S]*)$/.exec(text);
-    if (fence) { text = fence[1]; note('убрана обёртка ```'); }
+    if (fence) { text = fence[1]; note('r.fence'); }
     var ml = escapeNewlinesInStrings(text);
-    if (ml !== text) { text = ml; note('переводы строк внутри строк заменены на \\n'); }
+    if (ml !== text) { text = ml; note('r.newlines'); }
 
     var toks = tokenize(text);
     var norm = [];
     for (var i = 0; i < toks.length; i++) {
       var t = toks[i], raw = text.slice(t.start, t.end);
       switch (t.type) {
-        case 'comment': note('удалены комментарии'); break;
+        case 'comment': note('r.comments'); break;
         case 'string': norm.push({ kind: 'str', s: raw }); break;
         case 'number': case 'literal': norm.push({ kind: 'val', s: raw }); break;
         case 'invalid':
           if (t.cls === 's') {
-            note(raw[0] === "'" ? 'одинарные кавычки заменены на двойные'
-              : raw[0] === '"' ? 'исправлены строки' : 'типографские кавычки заменены на прямые');
+            note(raw[0] === "'" ? 'r.singleQuotes' : raw[0] === '"' ? 'r.strings' : 'r.typoQuotes');
             norm.push({ kind: 'str', s: fixStringRaw(raw) });
           } else if (t.cls === 'n') {
-            note('исправлены числа');
+            note('r.numbers');
             norm.push(fixNumberRaw(raw));
           } else if (t.word) {
-            if (WORD_LITERALS[raw]) { note('исправлены true/false/null'); norm.push({ kind: 'val', s: WORD_LITERALS[raw] }); }
+            if (WORD_LITERALS[raw]) { note('r.literals'); norm.push({ kind: 'val', s: WORD_LITERALS[raw] }); }
             else norm.push({ kind: 'word', s: JSON.stringify(raw) });
           } else {
-            note('удалены недопустимые символы');
+            note('r.junk');
           }
           break;
         default: norm.push({ kind: t.type });
@@ -978,7 +979,7 @@
     if (firstStruct > 0) {
       var prose = false;
       for (var g = 0; g < firstStruct; g++) if (norm[g].kind === 'word') { prose = true; break; }
-      if (prose) { norm = norm.slice(firstStruct); note('отброшен текст до JSON'); }
+      if (prose) { norm = norm.slice(firstStruct); note('r.proseBefore'); }
     }
 
     var out = [];
@@ -999,21 +1000,21 @@
         return 'value';
       }
       if (tc.type === '{') {
-        if (tc.state === 'comma') { emit(','); note('добавлены пропущенные запятые'); tc.state = 'key'; }
+        if (tc.state === 'comma') { emit(','); note('r.addedCommas'); tc.state = 'key'; }
         if (tc.state === 'key') return 'key';
-        if (tc.state === 'colon') { emit(':'); note('добавлены пропущенные двоеточия'); tc.state = 'val'; }
+        if (tc.state === 'colon') { emit(':'); note('r.addedColons'); tc.state = 'val'; }
         return 'value';
       }
-      if (tc.state === 'comma') { emit(','); note('добавлены пропущенные запятые'); }
+      if (tc.state === 'comma') { emit(','); note('r.addedCommas'); }
       return 'value';
     }
     function closeTop(why) {
       var tc = stack.pop();
       if (tc.type === '{') {
-        if (tc.state === 'colon') { emit(':'); emit('null'); note('дописаны пропущенные значения'); }
-        else if (tc.state === 'val') { emit('null'); note('дописаны пропущенные значения'); }
+        if (tc.state === 'colon') { emit(':'); emit('null'); note('r.filledValues'); }
+        else if (tc.state === 'val') { emit('null'); note('r.filledValues'); }
       }
-      if (last() === ',') { out.pop(); note('удалены лишние запятые'); }
+      if (last() === ',') { out.pop(); note('r.removedCommas'); }
       emit(tc.type === '{' ? '}' : ']');
       if (why) note(why);
       afterValue();
@@ -1025,38 +1026,38 @@
       if (n.kind === '{' || n.kind === '[') {
         var pos = prepValue(false);
         if (!pos) break;
-        if (pos === 'key') { emit('"key' + (tc.keys || 0) + '"'); emit(':'); note('дописаны пропущенные ключи'); }
+        if (pos === 'key') { emit('"key' + (tc.keys || 0) + '"'); emit(':'); note('r.addedKeys'); }
         if (tc && tc.type === '{') tc.keys = (tc.keys || 0) + 1;
-        if (stack.length >= MAX_DEPTH) { note('обрезана слишком глубокая вложенность'); emit('null'); afterValue(); stop = true; break; }
+        if (stack.length >= MAX_DEPTH) { note('r.depthCut'); emit('null'); afterValue(); stop = true; break; }
         emit(n.kind);
         stack.push({ type: n.kind, state: n.kind === '{' ? 'key' : 'value' });
       } else if (n.kind === '}' || n.kind === ']') {
         var want = n.kind === '}' ? '{' : '[';
         var at = -1;
         for (var s2 = stack.length - 1; s2 >= 0; s2--) if (stack[s2].type === want) { at = s2; break; }
-        if (at < 0) { note('удалены лишние скобки'); continue; }
-        while (stack.length - 1 > at) closeTop('закрыты незакрытые скобки');
+        if (at < 0) { note('r.removedBrackets'); continue; }
+        while (stack.length - 1 > at) closeTop('r.closedBrackets');
         closeTop();
       } else if (n.kind === ',') {
         if (!tc) continue;
         if (tc.state === 'comma') { emit(','); tc.state = tc.type === '{' ? 'key' : 'value'; }
-        else if (tc.type === '{' && tc.state === 'colon') { emit(':'); emit('null'); emit(','); tc.state = 'key'; note('дописаны пропущенные значения'); }
-        else if (tc.type === '{' && tc.state === 'val') { emit('null'); emit(','); tc.state = 'key'; note('дописаны пропущенные значения'); }
-        else note('удалены лишние запятые');
+        else if (tc.type === '{' && tc.state === 'colon') { emit(':'); emit('null'); emit(','); tc.state = 'key'; note('r.filledValues'); }
+        else if (tc.type === '{' && tc.state === 'val') { emit('null'); emit(','); tc.state = 'key'; note('r.filledValues'); }
+        else note('r.removedCommas');
       } else if (n.kind === ':') {
         if (tc && tc.type === '{' && tc.state === 'colon') { emit(':'); tc.state = 'val'; }
-        else note('удалены лишние двоеточия');
+        else note('r.removedColons');
       } else {
         // str | val | word
         var p = prepValue(n.kind === 'word');
-        if (!p) { note('отброшен текст после JSON'); break; }
+        if (!p) { note('r.proseAfter'); break; }
         if (p === 'key') {
-          if (n.kind !== 'str') note('ключи взяты в кавычки');
+          if (n.kind !== 'str') note('r.quotedKeys');
           emit(n.kind === 'val' ? JSON.stringify(n.s) : n.s);
           tc.state = 'colon';
           tc.keys = (tc.keys || 0) + 1;
         } else {
-          if (n.kind === 'word') note('значения без кавычек взяты в кавычки');
+          if (n.kind === 'word') note('r.quotedValues');
           emit(n.s);
           afterValue();
         }
@@ -1064,11 +1065,11 @@
     }
     if (stack.length) {
       while (stack.length) closeTop();
-      note('дописаны закрывающие скобки');
+      note('r.appendedClosers');
     }
-    if (rootValues > 1) { out.unshift('['); out.push(']'); note('несколько значений объединены в массив'); }
+    if (rootValues > 1) { out.unshift('['); out.push(']'); note('r.wrappedArray'); }
     var list = [];
-    for (var m in changes) list.push({ msg: m, count: changes[m] });
+    for (var m in changes) list.push({ key: m, msg: T(m), count: changes[m] });
     return { text: out.join(''), changes: list };
   }
 
@@ -1086,6 +1087,7 @@
     autoLevel: autoLevel,
     findPath: findPath,
     repair: repair,
+    setTranslator: setTranslator,
     convertKeyName: convertKeyName,
     isBigNumber: isBigNumber,
     parsePath: parsePath,
