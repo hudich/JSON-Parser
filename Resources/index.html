@@ -82,6 +82,7 @@
           <button id="btnLvlDown" class="sq" data-i18n-title="fold.down" data-sc="[">−</button>
           <span id="lvlLabel" class="lvl">—</span>
           <button id="btnLvlUp" class="sq" data-i18n-title="fold.up" data-sc="]">+</button>
+          <button id="btnCollapseAll" class="small" data-i18n="fold.collapseAll" data-i18n-title="fold.collapseAllTitle" data-sc="Shift+[">Collapse all</button>
           <button id="btnExpandAll" class="small" data-i18n="fold.expandAll" data-i18n-title="fold.expandAllTitle" data-sc="Shift+]">Expand all</button>
         </div>
         <div class="search-box">
@@ -116,6 +117,13 @@
     <span id="stInfo" class="st-info"></span>
   </footer>
   <div id="drop"><div data-i18n="drop">Drop the file to open it</div></div>
+  <div id="dbgDlg" class="dlg-back" hidden>
+    <div class="dlg" role="dialog" aria-labelledby="dbgTitle">
+      <div class="dlg-h"><b id="dbgTitle" data-i18n="dbg.title">Debug log</b>
+        <span class="dlg-btns"><button id="dbgCopy" class="primary small" data-i18n="copy">Copy</button><button id="dbgClose" class="small" data-i18n="dbg.close">Close</button></span></div>
+      <pre id="dbgText"></pre>
+    </div>
+  </div>
   <div id="toast"></div>
   <input type="file" id="fileInput" accept=".json,.jsonc,.json5,.txt,application/json,text/plain" hidden>
 </div>

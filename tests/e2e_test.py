@@ -504,6 +504,35 @@ with sync_playwright() as p:
     check("нет JS-ошибок с мостом Tauri", not errs, errs)
     ctx.close()
 
+    print("\n19. Большой документ с ошибкой: Ctrl+A и журнал отладки")
+    ctx, page, errs = run(browser)
+    big = "[\n" + ",\n".join('  {"id": %d, "name": "Пользователь %d", "tags": ["a", "b"]}' % (i, i) for i in range(6000)) + "\n]"
+    big = big.replace('"id": 5900,', '"id": 5900')  # пропущенная запятая ближе к концу
+    set_input(page, big)
+    page.wait_for_timeout(300)
+    check("ошибка в большом тексте найдена", "Строка 5902" in status(page), status(page))
+    check("для текста больше 300 КБ подложка-копия не строится", page.evaluate("document.getElementById('backdrop').textContent.length") == 0)
+    page.click("#errText") if page.is_visible("#errText") else page.click("#goErr")
+    sel = page.evaluate("() => { const i = document.getElementById('input'); return [i.selectionStart, i.selectionEnd, i.scrollTop]; }")
+    check("«Показать» выделяет место ошибки и прокручивает поле", sel[1] > sel[0] > 300000 and sel[2] > 0, sel)
+    page.evaluate("() => { const i = document.getElementById('input'); i.setSelectionRange(0, 0); i.blur(); window.getSelection().removeAllRanges(); }")
+    page.keyboard.press("Control+A")
+    page.wait_for_timeout(100)
+    check("Ctrl+A на большом результате ничего не выделяет", page.evaluate("window.getSelection().toString().length") == 0)
+    check("…и подсказывает кнопку «Копировать»", "Копировать" in page.inner_text("#toast"), page.inner_text("#toast"))
+    page.keyboard.press("Control+Alt+Shift+D")
+    check("Ctrl+Alt+Shift+D открывает журнал отладки", page.is_visible("#dbgDlg"))
+    log = page.inner_text("#dbgText")
+    check("в журнале размер ввода и отказ Ctrl+A", "input: " in log and "selectAll refused" in log, log[:300])
+    page.keyboard.press("Escape")
+    check("Esc закрывает журнал", not page.is_visible("#dbgDlg"))
+    set_input(page, SAMPLE)
+    page.evaluate("document.activeElement.blur()")
+    page.keyboard.press("Control+A")
+    check("на маленьком результате Ctrl+A по-прежнему выделяет результат", page.evaluate("window.getSelection().toString().length") > 50)
+    check("нет JS-ошибок на большом документе", not errs, errs)
+    ctx.close()
+
     if SHOTS:
         for scheme in ["dark"]:
             ctx, page, _ = run(browser, scheme)

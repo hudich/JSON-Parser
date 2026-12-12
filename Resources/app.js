@@ -61,6 +61,7 @@
 
   var SYNC_LIMIT = 300000;   // до этого размера пересчёт на каждое нажатие
   var AUTO_FOLD_LINES = 20000; // больше строк — открывать свёрнутым
+  var SELECT_ALL_MAX = 5000;    // больше строк — Ctrl+A не выделяет результат, а подсказывает «Копировать»
 
   // ---------- Настройки ----------
   var prefs = { indent: '2', mode: 'pretty', wrap: false, split: 0.42, lenient: false, keyCase: 'none', theme: 'auto', sidebar: true, lang: 'auto', lastUpdCheck: 0 };
@@ -73,6 +74,36 @@
   }
 
   var state = { analysis: null, tree: null, collapsed: new Set(), level: null, curPath: '' };
+
+  // ---------- Журнал отладки ----------
+  // Последние 500 событий в памяти: замеры времени, ошибки, сочетания клавиш.
+  // Ctrl+Alt+Shift+D (на Маке ⌘⌥⇧D) открывает окно журнала с кнопкой «Копировать».
+  var debugLog = [];
+  function dlog(msg) {
+    var d = new Date();
+    debugLog.push(d.toISOString().slice(11, 23) + ' ' + msg);
+    if (debugLog.length > 500) debugLog.splice(0, debugLog.length - 500);
+  }
+  function timed(name, fn) {
+    var t0 = performance.now();
+    try { return fn(); } finally {
+      var ms = performance.now() - t0;
+      if (ms > 30) dlog(name + ' ' + Math.round(ms) + ' ms');
+    }
+  }
+  window.addEventListener('error', function (e) { dlog('ERROR ' + e.message + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno); });
+  window.addEventListener('unhandledrejection', function (e) { dlog('REJECT ' + (e.reason && e.reason.message || e.reason)); });
+  function debugReport() {
+    var a = state.analysis, tr = state.tree;
+    var head = [
+      'JSON Parser ' + (globalThis.__nativeVersion || 'web') + ' · ' + navigator.userAgent,
+      'input: ' + input.value.length + ' chars' + (a && a.error ? ' · error line ' + a.error.line : ''),
+      'tree: ' + (tr ? tr.lineCount + ' lines, depth ' + tr.maxDepth : 'none') + ' · DOM nodes: ' + output.getElementsByTagName('*').length,
+      'prefs: ' + JSON.stringify(prefs),
+      '---'
+    ];
+    return head.concat(debugLog).join('\n');
+  }
   var suppressInput = false, pasteInfo = null, timer = null;
 
   function unit() { return prefs.indent === 'tab' ? '\t' : '        '.slice(0, +prefs.indent); }
@@ -111,7 +142,7 @@
   function render(opts) {
     opts = opts || {};
     var text = input.value;
-    var a = C.analyze(text, { lenient: prefs.lenient });
+    var a = timed('analyze ' + text.length, function () { return C.analyze(text, { lenient: prefs.lenient }); });
     state.analysis = a;
     if (opts.reset) { state.collapsed = new Set(); state.level = null; setCurPath(''); }
     renderBackdrop(a);
@@ -122,7 +153,7 @@
 
     state.tree = null;
     if (!a.empty && prefs.mode === 'pretty') {
-      try { state.tree = C.buildTree(a, { keyCase: prefs.keyCase }); } catch (e) { state.tree = null; }
+      try { state.tree = timed('buildTree', function () { return C.buildTree(a, { keyCase: prefs.keyCase }); }); } catch (e) { state.tree = null; dlog('buildTree failed: ' + e.message); }
     }
     if (opts.reset && state.tree) {
       var L = C.autoLevel(state.tree, AUTO_FOLD_LINES);
@@ -155,8 +186,8 @@
     }
     if (state.tree) {
       try {
-        var r = C.renderHTML(state.tree, unit(), state.collapsed, null, searchHits());
-        output.innerHTML = '<div class="lines">' + r.html + '</div>';
+        var r = timed('renderHTML', function () { return C.renderHTML(state.tree, unit(), state.collapsed, null, searchHits()); });
+        timed('output DOM ' + r.html.length, function () { output.innerHTML = '<div class="lines">' + r.html + '</div>'; });
         var digits = String(r.lines).length;
         output.style.setProperty('--gw', 'calc(' + (digits * 0.9 + 0.6).toFixed(1) + 'ch + 26px)');
         outMeta.textContent = t('meta.lines', { n: fmtNum(r.lines) });
@@ -174,8 +205,12 @@
     updateFoldUI();
   }
 
+  // Подложка дублирует весь текст под textarea, чтобы подчеркнуть место ошибки.
+  // Для больших текстов это слишком дорого (раскладка миллионов символов дважды):
+  // тогда подложки нет, а место ошибки показывается выделением в самом поле.
+  var BACKDROP_MAX = 300000;
   function renderBackdrop(a) {
-    if (!a.error) {
+    if (!a.error || a.text.length > BACKDROP_MAX) {
       if (backdrop.firstChild) backdrop.textContent = '';
       return;
     }
@@ -230,7 +265,8 @@
   }
 
   // ---------- Сворачивание по узлам и уровням ----------
-  function maxDepth() { return state.tree ? state.tree.maxDepth : 0; }
+  // уровни глубже C.FOLD_MAX не сворачиваются поодиночке — дальше счётчик уровней не идёт
+  function maxDepth() { return state.tree ? Math.min(state.tree.maxDepth, C.FOLD_MAX) : 0; }
 
   function updateFoldUI() {
     var on = !!state.tree && state.tree.maxDepth > 0;
@@ -453,6 +489,10 @@
     if (m) {
       input.scrollTop = Math.max(0, m.offsetTop - input.clientHeight / 3);
       backdrop.scrollTop = input.scrollTop;
+    } else if (e.line && a.text.length > BACKDROP_MAX) {
+      // без подложки: прокрутка по доле строк (строки JSON обычно короче ширины поля)
+      var total = a.text.split('\n').length;
+      input.scrollTop = Math.max(0, (e.line - 1) / total * input.scrollHeight - input.clientHeight / 3);
     }
   }
   stMsg.addEventListener('click', function (e) {
@@ -894,6 +934,7 @@
   $('btnLvlDown').addEventListener('click', levelDown);
   $('btnLvlUp').addEventListener('click', levelUp);
   $('btnExpandAll').addEventListener('click', expandAll);
+  $('btnCollapseAll').addEventListener('click', collapseAll);
 
   function setMode(mode) {
     prefs.mode = mode === 'compact' ? 'compact' : 'pretty';
@@ -943,14 +984,30 @@
   window.addEventListener('resize', applySplit);
 
   // ---------- Клавиатура (по физическим клавишам — работает и в русской раскладке) ----------
+  // ---------- Окно журнала отладки ----------
+  var dbgDlg = $('dbgDlg'), dbgText = $('dbgText');
+  function showDebug(on) {
+    if (on) { dbgText.textContent = debugReport(); dbgDlg.hidden = false; $('dbgCopy').focus(); }
+    else dbgDlg.hidden = true;
+  }
+  $('dbgCopy').addEventListener('click', function () {
+    copyText(debugReport()).then(function () { toast(t('dbg.copied')); });
+  });
+  $('dbgClose').addEventListener('click', function () { showDebug(false); });
+  dbgDlg.addEventListener('click', function (e) { if (e.target === dbgDlg) showDebug(false); });
+
   document.addEventListener('keydown', function (e) {
+    if ((e.metaKey || e.ctrlKey) && e.altKey && e.shiftKey && e.code === 'KeyD') { e.preventDefault(); showDebug(dbgDlg.hidden); return; }
+    if (e.key === 'Escape' && !dbgDlg.hidden) { e.preventDefault(); showDebug(false); return; }
+    if (e.ctrlKey || e.metaKey) dlog('key ' + (e.shiftKey ? 'Shift+' : '') + e.code);
     // перезагрузка страницы в окне программы не нужна (WebView2 слушает F5 и Ctrl+R)
     if (bridge && (e.key === 'F5' || ((e.ctrlKey || e.metaKey) && e.code === 'KeyR' && !e.shiftKey))) { e.preventDefault(); return; }
     if (e.key === 'F3') { e.preventDefault(); stepMatch(e.shiftKey ? -1 : 1); return; }
     var mod = e.metaKey || e.ctrlKey;
     if (!mod || e.altKey) return;
     var handled = true;
-    if (e.code === 'BracketLeft' && !e.shiftKey) levelDown();
+    if (e.code === 'BracketLeft' && e.shiftKey) collapseAll();
+    else if (e.code === 'BracketLeft') levelDown();
     else if (e.code === 'BracketRight' && e.shiftKey) expandAll();
     else if (e.code === 'BracketRight') levelUp();
     else if (e.code === 'KeyC' && e.shiftKey) copyOutput();
@@ -961,6 +1018,10 @@
     else if (e.code === 'KeyH' && e.shiftKey) setSidebar(!prefs.sidebar);
     else if (e.code === 'KeyN' && !e.shiftKey) newSession();
     else if (e.code === 'KeyA' && document.activeElement !== input && document.activeElement !== pathInput) {
+      // Выделение сотен тысяч строк вешает движок; копировать большой результат — кнопкой
+      var big = state.tree ? state.tree.lineCount > SELECT_ALL_MAX : output.textContent.length > 300000;
+      dlog('selectAll ' + (big ? 'refused (big)' : 'output'));
+      if (big) { toast(t('toast.selectBig', { btn: t('copy'), keys: isMac ? '⌘⇧C' : 'Ctrl+Shift+C' }), 3500); e.preventDefault(); return; }
       var r = document.createRange();
       r.selectNodeContents(output);
       var sel = window.getSelection();

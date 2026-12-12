@@ -143,6 +143,7 @@ Uninstalling the app keeps the history — delete it manually or with Clear all.
 | Collapse / expand one level | `⌘[` / `⌘]` | `Ctrl+[` / `Ctrl+]` |
 | Expand all | `⌘⇧]` | `Ctrl+Shift+]` |
 | Select the whole result | `⌘A` outside the input | `Ctrl+A` outside the input |
+| Debug log (attach to a bug report) | `⌘⌥⇧D` | `Ctrl+Alt+Shift+D` |
 
 Shortcuts work with any keyboard layout.
 

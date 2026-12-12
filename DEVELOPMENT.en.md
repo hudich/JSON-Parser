@@ -48,7 +48,7 @@ node --test tests/core.test.js tests/tools.test.js
 pip install playwright && python3 tests/e2e_test.py
 ```
 
-- **86 unit tests** of the core and 4 source fingerprint tests: a catalog of 48 syntax errors checking message, line and column; a cross-check against `JSON.parse` on 20,000 randomly corrupted documents; Fix always produces valid JSON on 10,000 garbage inputs; paths, big numbers, completeness of all 12 dictionaries.
+- **89 unit tests** of the core and 4 source fingerprint tests: a catalog of 48 syntax errors checking message, line and column; a cross-check against `JSON.parse` on 20,000 randomly corrupted documents; Fix always produces valid JSON on 10,000 garbage inputs; paths, big numbers, completeness of all 12 dictionaries.
 - **155 UI checks** in Chrome: folding, levels, search, errors, fixing, history, languages, themes, updates, the bridges to the macOS and Windows/Linux shells.
 
 Both run in GitHub Actions on every push, which also builds the apps for all systems.
