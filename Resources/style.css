@@ -424,3 +424,13 @@ button.small { height: 24px; font-size: 11.5px; padding: 0 9px; }
 .output mark.hit.cur { background: rgba(255, 138, 0, .75); box-shadow: 0 0 0 1px rgba(255, 138, 0, .9); }
 :root[data-theme="dark"] .output mark.hit { background: rgba(255, 200, 0, .28); }
 @media (prefers-color-scheme: dark) { :root[data-theme="auto"] .output mark.hit { background: rgba(255, 200, 0, .28); } }
+
+/* ---------- Окно журнала отладки ---------- */
+.dlg-back { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, .35); display: flex; align-items: center; justify-content: center; }
+.dlg-back[hidden] { display: none; }
+.dlg { width: min(900px, 90vw); height: min(600px, 80vh); display: flex; flex-direction: column; background: var(--panel); color: var(--text);
+  border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 40px rgba(0, 0, 0, .35); overflow: hidden; }
+.dlg-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.dlg-btns { display: flex; gap: 8px; }
+.dlg pre { flex: 1; margin: 0; padding: 10px 14px; overflow: auto; font: 12px/1.5 var(--mono); white-space: pre; user-select: text; -webkit-user-select: text; }
+.clip { color: var(--muted); font-style: italic; background: rgba(128, 128, 128, .12); border-radius: 4px; padding: 0 4px; margin: 0 2px; user-select: none; -webkit-user-select: none; }

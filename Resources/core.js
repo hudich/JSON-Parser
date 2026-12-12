@@ -8,6 +8,9 @@
   'use strict';
 
   var MAX_DEPTH = 2000;
+  // Глубже этого уровня блоки рисуются без собственных обёрток (и не сворачиваются поодиночке):
+  // HTML-парсер браузеров ограничивает вложенность элементов 512 уровнями, а на уровень нужно два div.
+  var FOLD_MAX = 200;
   var WS = { ' ': 1, '\t': 1, '\n': 1, '\r': 1 };
   var PUNCT = { '{': 1, '}': 1, '[': 1, ']': 1, ':': 1, ',': 1 };
   var ESC = { '"': 1, '\\': 1, '/': 1, b: 1, f: 1, n: 1, r: 1, t: 1 };
@@ -422,7 +425,10 @@
     var mant = raw.replace(/^-/, '').replace(/[eE].*$/, '');
     if (mant.indexOf('.') >= 0) mant = mant.replace(/0+$/, '');
     var digits = mant.replace('.', '').replace(/^0+/, '');
-    return digits.length > 17;
+    if (digits.length > 17) return true;
+    // за пределами double: 1e400 превратится в Infinity, 1e-400 — в 0
+    var v = Number(raw);
+    return !isFinite(v) || (v === 0 && /[1-9]/.test(mant));
   }
 
   function decodeKey(raw) {
@@ -780,14 +786,15 @@
       var p = parts[i];
       if (p.cls === 'eofm') { out += '<span class="eofm err"></span>'; continue; }
       var t = partText(p), a = pos, b = pos + t.length, inner = '', cursor = a;
-      for (var k = 0; k < ranges.length; k++) {
+      if (t.length > CLIP) { cursor = b; inner = clipHTML(t); } // совпадения внутри гигантского значения не размечаем
+      else for (var k = 0; k < ranges.length; k++) {
         var r = ranges[k];
         if (r[1] <= a || r[0] >= b) continue;
         var st = Math.max(r[0], a), en = Math.min(r[1], b);
         inner += esc(t.slice(cursor - a, st - a)) + '<mark class="hit' + (r[0] === curStart ? ' cur' : '') + '">' + esc(t.slice(st - a, en - a)) + '</mark>';
         cursor = en;
       }
-      inner += esc(t.slice(cursor - a));
+      if (cursor < b) inner += esc(t.slice(cursor - a));
       out += p.cls === 'sp' ? inner
         : '<span class="' + p.cls + (p.err ? ' err' : '') + '"' + (p.title ? ' title="' + escAttr(p.title) + '"' : '') + '>' + inner + '</span>';
       pos = b;
@@ -829,13 +836,24 @@
     return res;
   }
 
+  // Очень длинные значения (строка на мегабайты) движок не может отрисовать одной строкой:
+  // в WebView2 пропадают и соседние строки. Показываем начало и конец, остальное — пометкой.
+  // Копирование и «В редактор» берут текст из дерева, а не с экрана, — там значение целиком.
+  var CLIP = 10000;
+  function clipHTML(text) {
+    if (text.length <= CLIP) return esc(text);
+    var hidden = text.length - CLIP - 1;
+    var n = String(hidden).replace(/\B(?=(\d{3})+(?!\d))/g, '\u2009');
+    return esc(text.slice(0, CLIP)) + '<span class="clip">' + esc(T('t.clipped', { n: n })) + '</span>' + esc(text.slice(-1));
+  }
+
   function partsHTML(parts) {
     var s = '';
     for (var i = 0; i < parts.length; i++) {
       var p = parts[i];
       if (p.cls === 'sp') { s += ' '; continue; }
       if (p.cls === 'eofm') { s += '<span class="eofm err" title="' + escAttr(T('t.eofHere')) + '"></span>'; continue; }
-      s += '<span class="' + p.cls + (p.err ? ' err' : '') + '"' + (p.title ? ' title="' + escAttr(p.title) + '"' : '') + '>' + esc(p.text) + '</span>';
+      s += '<span class="' + p.cls + (p.err ? ' err' : '') + '"' + (p.title ? ' title="' + escAttr(p.title) + '"' : '') + '>' + clipHTML(p.text) + '</span>';
     }
     return s;
   }
@@ -873,6 +891,12 @@
         var it = items[i];
         if (it.line) { out.push(lineDiv(it.line)); continue; }
         var b = it.block;
+        if (b.depth > FOLD_MAX) { // плоско: строки идут подряд внутри предка
+          out.push(lineDiv(b.open));
+          walk(b.children);
+          if (b.close) out.push(lineDiv(b.close));
+          continue;
+        }
         var c = collapsed && collapsed.has(b.path);
         var span = b.close ? b.close.no - b.open.no + 1 : 1;
         out.push('<div class="blk' + (c ? ' c' : '') + (span >= 6 ? ' cv' : '') + '" data-d="' + b.depth + '" data-p="' + b.path + '"' +
@@ -908,7 +932,7 @@
       var raw = text.slice(t.start, t.end);
       if (cls === 'k') raw = convertKeyRaw(raw, keyCase);
       if (cls === 'n' && isBigNumber(raw)) cls = 'n big';
-      s += '<span class="' + cls + (i === errIdx ? ' err' : '') + '">' + esc(raw) + '</span>';
+      s += '<span class="' + cls + (i === errIdx ? ' err' : '') + '">' + clipHTML(raw) + '</span>';
       prevValue = isValue || t.type === '}' || t.type === ']';
     }
     if (err && err.eof) s += '<span class="eofm err"></span>';
@@ -1145,6 +1169,7 @@
 
   var api = {
     MAX_DEPTH: MAX_DEPTH,
+    FOLD_MAX: FOLD_MAX,
     tokenize: tokenize,
     validate: validate,
     analyze: analyze,

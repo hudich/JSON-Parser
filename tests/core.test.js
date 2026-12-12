@@ -456,3 +456,34 @@ test('автоопределение языка', () => {
   delete globalThis.__nativeLang;
   if (saved) Object.defineProperty(globalThis, 'navigator', saved); else delete globalThis.navigator;
 });
+
+test('очень длинное значение на экране обрезается, а копируется целиком', () => {
+  const blob = 'x'.repeat(50000);
+  const text = JSON.stringify({ blob, after: 'конец' });
+  const a = C.analyze(text, {});
+  const tree = C.buildTree(a, {});
+  const r = C.renderHTML(tree, '  ', new Set(), null, null);
+  assert.ok(r.html.length < 20000, 'html ' + r.html.length);
+  assert.ok(r.html.includes('class="clip"'));
+  assert.ok(r.html.includes('after'), 'соседние строки на месте');
+  assert.strictEqual(JSON.parse(C.treeToText(tree, '  ')).blob.length, 50000);
+  assert.ok(C.renderCompactHTML(a, {}).length < 20000);
+});
+
+test('очень глубокие блоки рисуются без лишней вложенности DOM', () => {
+  const text = '['.repeat(1500) + '"дно"' + ']'.repeat(1500);
+  const tree = C.buildTree(C.analyze(text, {}), {});
+  const html = C.renderHTML(tree, '  ', new Set(), null, null).html;
+  const blocks = (html.match(/class="blk/g) || []).length;
+  assert.equal(blocks, C.FOLD_MAX);
+  assert.ok(html.includes('дно'));
+  assert.equal((html.match(/class="ln/g) || []).length, 3001);
+});
+
+test('числа за пределами double помечаются', () => {
+  assert.equal(C.isBigNumber('1e-400'), true);
+  assert.equal(C.isBigNumber('1.7976931348623157e309'), true);
+  assert.equal(C.isBigNumber('-0'), false);
+  assert.equal(C.isBigNumber('0.0e5'), false);
+  assert.equal(C.isBigNumber('-0.5e-10'), false);
+});
